@@ -139,9 +139,13 @@
     return landscapeRows;
   }
   function computePhotoH(count, wallH, wallPad) {
-    var openH = Math.floor((wallH - wallPad) / count) - gap - 8;
-    var h = CFG.photoHeight > 0 ? CFG.photoHeight : Math.max(160, openH);
-    return Math.round(h * 1.1);
+    // Row box is photoH + 28 for tilt and the hard shadow. Size cards so
+    // every row fits inside the padded wall; bottom padding is the breathing
+    // room so captions are not clipped at the screen edge.
+    var rowChrome = 28;
+    var slot = Math.floor((wallH - wallPad) / Math.max(1, count));
+    var h = CFG.photoHeight > 0 ? CFG.photoHeight : slot - rowChrome;
+    return Math.max(160, h);
   }
   function applyMeasuredSizes() {
     var m = measureWall();

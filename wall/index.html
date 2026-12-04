@@ -76,7 +76,7 @@
     bottom: 0;
     z-index: 1;
     display: flex; flex-direction: column; justify-content: space-evenly;
-    padding: 22px 0 20px;
+    padding: 22px 0 clamp(24px, 4.5vh, 40px);
     overflow: hidden;
     box-sizing: border-box;
   }
@@ -281,7 +281,7 @@
     #brand-block { padding: 6px; }
     #date-block { max-width: calc(100vw - 28px); font-size: 15px; }
     #makers-line { font-size: 11px; letter-spacing: 0.05em; }
-    #wall { top: 188px; left: 0; right: 0; bottom: 0; padding: 12px 0 10px; }
+    #wall { top: 188px; left: 0; right: 0; bottom: 0; padding: 12px 0 clamp(20px, 4.5vh, 32px); }
     #qr-box { right: 0; bottom: 0; padding: 6px 6px 5px; width: auto; max-width: 140px; }
     #qr canvas, #qr img { width: 72px !important; height: 72px !important; }
     #qr-box .tip { font-size: 11px; line-height: 1.25; }
