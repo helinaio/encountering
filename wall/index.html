@@ -191,16 +191,17 @@
 
   /* ---- 右下角上传二维码 ---- */
   #qr-box {
-    position: fixed; right: 26px; bottom: 26px; z-index: 20;
+    position: fixed; right: 0; bottom: 0; z-index: 20;
     background: var(--black); border: 0; border-radius: 0;
-    padding: 12px; text-align: center; display: none;
+    padding: 8px 8px 6px; text-align: center; display: none;
     box-shadow: none;
-    width: 220px;
+    width: auto;
+    max-width: 168px;
   }
-  #qr { background: var(--paper); padding: 8px; display: inline-block; }
+  #qr { background: var(--paper); padding: 4px; display: inline-block; line-height: 0; }
   #qr-box .tip {
-    color: var(--accent); font-size: 14px; font-weight: 500;
-    margin-top: 8px; letter-spacing: 0; line-height: 1.3;
+    color: var(--accent); font-size: 12px; font-weight: 500;
+    margin-top: 6px; letter-spacing: 0; line-height: 1.25;
   }
   #qr-box .tip + .tip { margin-top: 2px; }
 
@@ -268,9 +269,9 @@
     #date-block { max-width: calc(100vw - 28px); font-size: 15px; }
     #makers-line { font-size: 11px; letter-spacing: 0.05em; }
     #wall { top: 188px; left: 0; right: 0; bottom: 0; padding: 12px 0 10px; }
-    #qr-box { right: 8px; bottom: 8px; padding: 6px; width: 168px; }
-    #qr canvas, #qr img { width: 76px !important; height: 76px !important; }
-    #qr-box .tip { font-size: 12px; line-height: 1.3; }
+    #qr-box { right: 0; bottom: 0; padding: 6px 6px 5px; width: auto; max-width: 140px; }
+    #qr canvas, #qr img { width: 72px !important; height: 72px !important; }
+    #qr-box .tip { font-size: 11px; line-height: 1.25; }
   }
 
   /* ---- 状态灯 ---- */

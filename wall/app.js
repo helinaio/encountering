@@ -47,20 +47,27 @@
   }
   function loadScheduleName() {
     var when = new Date(wallNowMs());
-    var zh = new Intl.DateTimeFormat("zh-CN", {
+    var parts = new Intl.DateTimeFormat("en-US", {
       timeZone: "Asia/Shanghai",
       year: "numeric",
-      month: "long",
+      month: "numeric",
+      day: "numeric"
+    }).formatToParts(when);
+    var map = {};
+    for (var i = 0; i < parts.length; i++) map[parts[i].type] = parts[i].value;
+    var year = map.year;
+    var monthNum = String(parseInt(map.month, 10));
+    var dayNum = String(parseInt(map.day, 10));
+    var en = new Intl.DateTimeFormat("en-US", {
+      timeZone: "Asia/Shanghai",
+      year: "numeric",
+      month: "short",
       day: "numeric"
     }).format(when);
-    var en = new Intl.DateTimeFormat("en-GB", {
-      timeZone: "Asia/Shanghai",
-      day: "numeric",
-      month: "short",
-      year: "numeric"
-    }).format(when);
+    // English first. Spaces around 年 / 月 / 日 as marked.
+    var zh = year + " 年 " + monthNum + " 月 " + dayNum + " 日";
     scheduleApplied = true;
-    setEventTitle(zh + " / " + en);
+    setEventTitle(en + " /\n" + zh);
   }
   function renderSlogan(text) {
     var pill = $("slogan-pill");
@@ -102,7 +109,7 @@
     $("qr-box").style.display = "block";
     new QRCode($("qr"), {
       text: qrText,
-      width: 108, height: 108,
+      width: 96, height: 96,
       colorDark: "#111111", colorLight: "#ffffff",
       correctLevel: QRCode.CorrectLevel.M
     });
@@ -116,6 +123,8 @@
   var wallPad = parseFloat(getComputedStyle(wall).paddingTop) + parseFloat(getComputedStyle(wall).paddingBottom);
   var openH = Math.floor((wallBox.height - wallPad) / rowCount) - gap - 8;
   var photoH = CFG.photoHeight > 0 ? CFG.photoHeight : Math.max(160, openH);
+  // Markup #4: enlarge cards ~10% while keeping tilt / frames.
+  photoH = Math.round(photoH * 1.1);
   var photoW = Math.round(photoH * 4 / 3);
   var cellTiltSeed = 0;
   var innerH = photoH - 18; // 卡片内边距 8 + 10
@@ -169,12 +178,16 @@
     fitImg(img);
     img.addEventListener("load", function () {
       fitImg(img);
-      var copies = self.el.querySelectorAll('[data-clone="1"][data-pid="' + item.id + '"] img');
+      var copies = document.querySelectorAll('#wall [data-clone="1"][data-pid="' + item.id + '"] img');
       for (var i = 0; i < copies.length; i++) {
         copies[i].style.width = img.style.width;
         copies[i].style.height = img.style.height;
       }
-      self.ensureFilled();
+      if (typeof rows !== "undefined" && rows && rows.length) {
+        for (var ri = 0; ri < rows.length; ri++) rows[ri].ensureFilled();
+      } else {
+        self.ensureFilled();
+      }
     });
     // 加载失败重试 3 次，仍失败则从墙上移除，避免留破图框
     var fails = 0;
@@ -206,16 +219,35 @@
 
     this.el.appendChild(cell);
     this.origins.push(cell);
-    this.ensureFilled();
     return cell;
   };
 
-  // One cell per photo. A short row keeps scrolling; cloning would show the same image twice.
+  // Fill empty row space by cycling unique album photos: A,B,C,A,B,C…
+  // Origins stay unique (one cell per image id); clones only pad the marquee.
   Row.prototype.ensureFilled = function () {
     var spacers = this.el.querySelectorAll(".spacer");
     for (var s = 0; s < spacers.length; s++) spacers[s].parentNode.removeChild(spacers[s]);
     var clones = this.el.querySelectorAll('[data-clone="1"]');
     for (var c = 0; c < clones.length; c++) clones[c].parentNode.removeChild(clones[c]);
+
+    // Prefer this row's origins (full unique album in join order) for A,B,C,A,B,C…
+    var album = this.origins.length ? this.origins : albumOrder;
+    if (!album.length) return;
+
+    var view = wall.clientWidth || window.innerWidth;
+    var guard = 0;
+    // Cover the viewport so the marked empty field is filled, not left as a hole.
+    while (this.contentWidth() < view + 48 && guard < 80) {
+      var src = album[guard % album.length];
+      var clone = src.cloneNode(true);
+      clone.dataset.clone = "1";
+      clone.dataset.origin = "0";
+      clone.removeAttribute("data-origin");
+      var del = clone.querySelector(".del");
+      if (del && del.parentNode) del.parentNode.removeChild(del);
+      this.el.appendChild(clone);
+      guard++;
+    }
   };
 
   Row.prototype.contentWidth = function () {
@@ -284,6 +316,8 @@
   var seen = {};
   var seenUrls = {};
   var counts = rows.map(function () { return 0; });
+  // Unique photos in the order they joined the wall (A, then B, then C…).
+  var albumOrder = [];
 
   function duplicateImage(item) {
     var key = imageKey(item && item.url);
@@ -298,10 +332,15 @@
     seen[item.id] = true;
     var key = imageKey(item.url);
     if (key) seenUrls[key] = item.id;
-    var idx = 0;
-    for (var i = 1; i < rows.length; i++) if (counts[i] < counts[idx]) idx = i;
-    rows[idx].addCell(item);
-    counts[idx]++;
+    // Put each unique photo on every row so fill cycles A,B,C,A,B,C… (not A,A,A).
+    var firstCell = null;
+    for (var i = 0; i < rows.length; i++) {
+      var cell = rows[i].addCell(item);
+      counts[i]++;
+      if (!firstCell && cell) firstCell = cell;
+    }
+    if (firstCell) albumOrder.push(firstCell);
+    for (var ri = 0; ri < rows.length; ri++) rows[ri].ensureFilled();
     $("empty").style.display = "none";
   }
 
@@ -320,6 +359,7 @@
     Object.keys(seenUrls).forEach(function (key) {
       if (seenUrls[key] === pid) delete seenUrls[key];
     });
+    albumOrder = albumOrder.filter(function (cell) { return cell.dataset.pid !== pid; });
     rows.forEach(function (r) { r.ensureFilled(); });
     if (sb) {
       sb.from("photos").update({ deleted: true }).eq("id", pid)
@@ -363,7 +403,7 @@
       $("popup").classList.remove("show");
       addToWall(item);
       setTimeout(nextPopup, 350);
-    }, CFG.popupMs || 4200);
+    }, CFG.popupMs || 2100);
   }
 
   // ---------- 管理模式：按 M 切换 ----------

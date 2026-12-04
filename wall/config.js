@@ -30,7 +30,7 @@ window.WALL_CONFIG = {
   photoHeight: 0,                     // 照片高度（像素），0 = 自动按行数均分屏幕
 
   // ---- 新照片弹窗 ----
-  popupMs: 4200,                      // 新照片在大屏中央停留的毫秒数
+  popupMs: 2100,                      // 新照片在大屏中央停留的毫秒数（约减半）
   // message 是照片说明，nickname 是客人自愿写下的联系文字。都空着就不显示。
   showNickname: true,
   showMessage: true,
