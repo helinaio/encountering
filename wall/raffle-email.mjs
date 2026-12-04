@@ -16,7 +16,7 @@ export var COLLECT_BY = { iso: "2026-12-18", zh: "2026 年 12 月 18 日", en: "
 export var VENUE = "OCT-LOFT C2";
 export var EVENT_DATES = { zh: "2026 年 11 月 29 日至 12 月 18 日", en: "29 Nov – 18 Dec 2026" };
 
-export var SUBJECT = "你赢得了 muShenzhen 马克杯 · You won a muShenzhen mug";
+export var SUBJECT = "[Photo Wall Raffle] You won a muShenzhen mug";
 
 var BRAND = { lime: "#DFFF2F", ink: "#212121", cream: "#FAFAED" };
 
