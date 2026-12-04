@@ -2,22 +2,7 @@
 (function () {
   var $ = function (id) { return document.getElementById(id); };
   var R = window.MushenzhenRaffle;
-  var DUMMY = [
-    { id: "preview-01", event: "mushenzhen-2026", name: "Maya Chen", email: "maya.chen.preview@example.com", socialHandle: "@maya (Instagram)", photoUrl: "assets/demo/diary.jpg", optedIn: true, deleted: false, createdAt: "2026-12-01T14:20:00+08:00" },
-    { id: "preview-02", event: "mushenzhen-2026", name: "Jordan Lee", email: "jordan.lee.preview@example.com", socialHandle: "", photoUrl: "assets/demo/focus.jpg", optedIn: true, deleted: false, createdAt: "2026-12-03T11:05:00+08:00" },
-    { id: "preview-03", event: "mushenzhen-2026", name: "Sam Rivera", email: "sam.rivera.preview@example.com", socialHandle: "@samr (X)", photoUrl: "assets/demo/diary.jpg", optedIn: true, deleted: false, createdAt: "2026-12-06T18:40:00+08:00" },
-    { id: "preview-04", event: "mushenzhen-2026", name: "Maya Chen", email: "maya.chen.preview@example.com", socialHandle: "@maya (Instagram)", photoUrl: "assets/demo/diary.jpg", optedIn: true, deleted: false, createdAt: "2026-12-07T09:15:00+08:00" },
-    { id: "preview-05", event: "mushenzhen-2026", name: "No Opt In", email: "no.optin.preview@example.com", socialHandle: "", photoUrl: "assets/demo/focus.jpg", optedIn: false, deleted: false, createdAt: "2026-12-05T16:00:00+08:00" },
-    { id: "preview-06", event: "mushenzhen-2026", name: "Hidden Photo", email: "hidden.photo.preview@example.com", socialHandle: "", photoUrl: "assets/demo/diary.jpg", optedIn: true, deleted: true, createdAt: "2026-12-04T10:00:00+08:00" },
-    { id: "preview-07", event: "mushenzhen-2026", name: "Missing Mail", email: "", socialHandle: "@missing", photoUrl: "assets/demo/focus.jpg", optedIn: true, deleted: false, createdAt: "2026-12-04T12:00:00+08:00" },
-    { id: "preview-08", event: "other-event", name: "Wrong Event", email: "wrong.event.preview@example.com", socialHandle: "", photoUrl: "assets/demo/diary.jpg", optedIn: true, deleted: false, createdAt: "2026-12-04T13:00:00+08:00" },
-    { id: "preview-09", event: "mushenzhen-2026", name: "Chris Park", email: "chris.park.preview@example.com", socialHandle: "@cpark (RedNote)", photoUrl: "assets/demo/focus.jpg", optedIn: true, deleted: false, createdAt: "2026-12-08T15:30:00+08:00" },
-    { id: "preview-10", event: "mushenzhen-2026", name: "Riley Nguyen", email: "riley.nguyen.preview@example.com", socialHandle: "", photoUrl: "assets/demo/diary.jpg", optedIn: true, deleted: false, createdAt: "2026-12-09T19:10:00+08:00" },
-    { id: "preview-11", event: "mushenzhen-2026", name: "Avery Kim", email: "avery.kim.preview@example.com", socialHandle: "@averyk (WeChat)", photoUrl: "assets/demo/focus.jpg", optedIn: true, deleted: false, createdAt: "2026-12-11T08:45:00+08:00" },
-    { id: "preview-12", event: "mushenzhen-2026", name: "Quinn Zhao", email: "quinn.zhao.preview@example.com", socialHandle: "", photoUrl: "assets/demo/diary.jpg", optedIn: true, deleted: false, createdAt: "2026-12-12T21:05:00+08:00" },
-    { id: "preview-13", event: "mushenzhen-2026", name: "Sage Patel", email: "sage.patel.preview@example.com", socialHandle: "@sagep (Instagram)", photoUrl: "assets/demo/focus.jpg", optedIn: true, deleted: false, createdAt: "2026-12-14T13:25:00+08:00" },
-    { id: "preview-14", event: "mushenzhen-2026", name: "Remy Olsen", email: "remy.olsen.preview@example.com", socialHandle: "", photoUrl: "assets/demo/diary.jpg", optedIn: true, deleted: false, createdAt: "2026-12-15T17:50:00+08:00" }
-  ];
+  var DUMMY = [];  // loaded from dummy-entries.json (fake people, @example.com only)
 
   var selectedRound = R.DRAW_DATES[0];
   var pending = null;
@@ -167,10 +152,103 @@
     $("unpublish").disabled = !winnerForRound(selectedRound);
   }
 
+  // ---------- 发送得主邮件（和公布到墙上是两个独立动作） ----------
+  var TOKEN_KEY = "mushenzhen-2026-raffle-admin-token";
+  var isLocalHost = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+  var emailKey = "";
+  var emailSeq = 0;
+  var emailLoaded = null; // last successful preview response
+
+  function token() {
+    var v = $("notify-token").value.trim();
+    if (v) return v;
+    return "";
+  }
+  function setEmailStatus(msg, bad) {
+    var el = $("email-status");
+    el.textContent = msg || "";
+    el.className = bad ? "bad" : "";
+  }
+  function callNotify(winner, dryRun) {
+    return fetch("/raffle/notify", {
+      method: "POST",
+      headers: { "content-type": "application/json", "authorization": "Bearer " + token() },
+      body: JSON.stringify({ entryId: winner.entryId, roundDate: winner.roundDate, dryRun: !!dryRun })
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (data) { return { status: res.status, data: data }; });
+    });
+  }
+  function errorCopy(res) {
+    var e = res.data && res.data.error;
+    if (res.status === 401) return "口令不对 / Wrong staff token.";
+    if (e === "admin_token_not_configured") return "服务器还没有配置 RAFFLE_ADMIN_TOKEN。 / RAFFLE_ADMIN_TOKEN is not set on the server.";
+    if (e === "winner_not_confirmed") return "找不到已确认的得主。 / No confirmed winner found for this round.";
+    if (e === "resend_rejected") return "Resend 拒绝了这封邮件（状态 " + (res.data.resendStatus || "?") + "）。可以再试一次。 / Resend rejected the email (status " + (res.data.resendStatus || "?") + "). You can try again.";
+    return "出错了：" + (e || res.status) + " / Something went wrong: " + (e || res.status);
+  }
+  function showPreview(data) {
+    emailLoaded = data;
+    $("email-to").textContent = data.toName + " <" + data.to + ">";
+    $("email-from").textContent = data.from;
+    $("email-subject").textContent = data.subject;
+    $("email-frame").srcdoc = data.html;
+    $("email-text").textContent = data.text;
+    var note = $("email-placeholders");
+    if (data.placeholders && data.placeholders.length) {
+      note.hidden = false;
+      note.textContent = "待确认的占位 / Placeholders to confirm: " + data.placeholders.join("；");
+    } else {
+      note.hidden = true;
+    }
+  }
+  function renderEmailCard() {
+    var card = $("email-card");
+    var winner = winnerForRound(selectedRound);
+    if (!winner) {
+      card.hidden = true;
+      emailKey = "";
+      emailLoaded = null;
+      return;
+    }
+    card.hidden = false;
+    var sent = !!winner.notifiedAt;
+    $("send-email").disabled = true;
+    var key = winner.roundDate + "|" + winner.entryId + "|" + token();
+    if (key === emailKey) {
+      $("send-email").disabled = !emailLoaded || sent;
+      return;
+    }
+    emailKey = key;
+    emailLoaded = null;
+    var seq = ++emailSeq;
+    if (!token()) {
+      setEmailStatus("输入工作人员口令后，会显示邮件预览。 / Enter the staff token to load the email preview.", false);
+      return;
+    }
+    setEmailStatus("正在生成预览… / Loading the preview…", false);
+    callNotify(winner, true).then(function (res) {
+      if (seq !== emailSeq) return;
+      if (!res.data || !res.data.ok) { setEmailStatus(errorCopy(res), true); return; }
+      showPreview(res.data);
+      if (res.data.alreadySent) {
+        R.markNotified(winner.roundDate, res.data.notifiedAt);
+        setEmailStatus("这位得主的邮件已经发送过了（" + formatWhen(res.data.notifiedAt) + "）。 / The email was already sent.", false);
+        $("send-email").disabled = true;
+      } else {
+        setEmailStatus(sent ? "已发送。 / Sent." : "确认收件人和内容后，点下面的按钮发送。 / Check the recipient and content, then press the button to send.", false);
+        $("send-email").disabled = sent;
+      }
+    }).catch(function () {
+      if (seq !== emailSeq) return;
+      setEmailStatus("连不上服务器。 / Could not reach the server.", true);
+    });
+  }
+
   function render() {
     renderRounds();
     renderEligible();
     renderPending();
+    renderEmailCard();
     renderPublished();
   }
 
@@ -191,6 +269,37 @@
     pending = null;
     render();
   });
+  $("notify-token").addEventListener("change", function () {
+    try { if (!isLocalHost) sessionStorage.setItem(TOKEN_KEY, $("notify-token").value.trim()); } catch (err) {}
+    renderEmailCard();
+  });
+  $("send-email").addEventListener("click", function () {
+    var winner = winnerForRound(selectedRound);
+    if (!winner || !emailLoaded) return;
+    if (!window.confirm("发送给 " + emailLoaded.to + "？ / Send to " + emailLoaded.to + "?")) return;
+    $("send-email").disabled = true;
+    setEmailStatus("发送中… / Sending…", false);
+    callNotify(winner, false).then(function (res) {
+      var d = res.data || {};
+      if (!d.ok) { setEmailStatus(errorCopy(res), true); $("send-email").disabled = false; return; }
+      if (d.status === "sent") {
+        R.markNotified(winner.roundDate, d.notifiedAt);
+        setEmailStatus("已发送给 " + d.to + "。 / Sent to " + d.to + ".", false);
+        emailKey = "";
+        renderEmailCard();
+      } else if (d.status === "already_sent") {
+        if (d.notifiedAt) R.markNotified(winner.roundDate, d.notifiedAt);
+        setEmailStatus("这位得主的邮件已经发送过了，没有重复发送。 / Already sent. Nothing was sent again.", false);
+      } else {
+        var why = d.reason === "local_preview" ? "本地预览" : (d.reason === "no_api_key" ? "服务器没有配置 RESEND_API_KEY" : "仅预览");
+        setEmailStatus("演示模式（" + why + "）：没有真的发信，也没有记录发送时间。 / Dry run — nothing was sent and no send time was recorded.", false);
+        $("send-email").disabled = false;
+      }
+    }).catch(function () {
+      setEmailStatus("连不上服务器，没有发送。 / Could not reach the server. Nothing was sent.", true);
+      $("send-email").disabled = false;
+    });
+  });
   $("unpublish").addEventListener("click", function () {
     R.unpublishRound(selectedRound);
     pending = null;
@@ -202,5 +311,17 @@
     render();
   });
 
+  (function initToken() {
+    var el = $("notify-token");
+    if (isLocalHost) el.value = "local-preview-token";  // local preview only
+    else { try { el.value = sessionStorage.getItem(TOKEN_KEY) || ""; } catch (err) {} }
+  })();
+
+  fetch("dummy-entries.json").then(function (r) { return r.json(); }).then(function (rows) {
+    DUMMY = rows;
+    render();
+  }).catch(function () {
+    $("eligible-list").textContent = "预览数据加载失败。 / Could not load the preview entries.";
+  });
   render();
 })();

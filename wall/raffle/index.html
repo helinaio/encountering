@@ -134,6 +134,21 @@
     background: #fff;
   }
   #drawn-photo[hidden] { display: none; }
+  #email-card[hidden] { display: none; }
+  .kv { margin: 8px 0 0; font-size: 14px; }
+  .kv b { display: inline-block; min-width: 7.5em; font-weight: 600; }
+  .note { margin: 10px 0 0; padding: 8px 10px; background: var(--accent); border: 1px solid var(--black); font-size: 13px; }
+  #email-frame {
+    display: block; width: 100%; height: 520px; margin-top: 12px;
+    border: 1px solid var(--ink); background: #fff;
+  }
+  details { margin-top: 10px; font-size: 13px; }
+  details summary { cursor: pointer; font-weight: 600; }
+  #email-text { white-space: pre-wrap; margin: 8px 0 0; padding: 10px; background: var(--field); border: 1px solid #BDBDBD; font: inherit; font-size: 13px; }
+  .token-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; font-size: 13px; }
+  .token-row input { padding: 8px 10px; border: 1px solid var(--black); border-radius: 0; font: inherit; min-width: 220px; }
+  #email-status { margin: 12px 0 0; font-size: 14px; font-weight: 600; }
+  #email-status.bad { color: #b00020; }
   a { color: var(--ink); font-weight: 600; }
   footer {
     margin-top: 32px;
@@ -181,6 +196,24 @@
       <button type="button" class="btn lime" id="confirm">确认并在墙上公布 / Confirm and publish to the wall</button>
       <button type="button" class="btn" id="redraw">取消，重新抽 / Cancel and draw again</button>
     </div>
+  </section>
+  <section class="card" id="email-card" hidden>
+    <h2>发送得主邮件 / Send winner email</h2>
+    <p class="hint">这是单独的一步，和「在墙上公布」互不影响。邮件由服务器通过 Resend 发出，邮箱不会出现在照片墙上。本地预览只做演示（dry run），不会真的发信。<br>A separate step from publishing to the wall. The server sends it through Resend; the email never reaches the wall. This local preview is a dry run and sends nothing.</p>
+    <p class="kv"><b>收件人 / To</b><span id="email-to">—</span></p>
+    <p class="kv"><b>发件人 / From</b><span id="email-from">—</span></p>
+    <p class="kv"><b>主题 / Subject</b><span id="email-subject">—</span></p>
+    <p class="note" id="email-placeholders" hidden></p>
+    <iframe id="email-frame" title="邮件预览 / Email preview" sandbox="" srcdoc=""></iframe>
+    <details><summary>纯文本版本 / Plain-text version</summary><pre id="email-text"></pre></details>
+    <div class="token-row">
+      <label for="notify-token">工作人员口令 / Staff token</label>
+      <input type="password" id="notify-token" autocomplete="off" placeholder="RAFFLE_ADMIN_TOKEN">
+    </div>
+    <div class="actions">
+      <button type="button" class="btn lime" id="send-email" disabled>发送得主邮件 / Send winner email</button>
+    </div>
+    <p id="email-status" role="status"></p>
   </section>
   <section class="card" id="published-box" hidden>
     <h2>已公布得主 / Published winners</h2>

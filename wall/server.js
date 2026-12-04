@@ -36,6 +36,41 @@ var MIME = {
 };
 
 var scheduleReady = import("./schedule.mjs");
+var notifyReady = import("./raffle-notify.mjs");
+
+// Local preview of POST /raffle/notify. Dry-run only: no RESEND_API_KEY is ever
+// passed in, and LOCAL_PREVIEW forces dry-run. Dummy entries come from disk.
+var LOCAL_ADMIN_TOKEN = process.env.RAFFLE_ADMIN_TOKEN || "local-preview-token";
+function localNotify(req, res) {
+  var chunks = [];
+  var size = 0;
+  req.on("data", function (c) {
+    size += c.length;
+    if (size <= 4096) chunks.push(c);
+  });
+  req.on("end", function () {
+    notifyReady.then(function (mod) {
+      var entries = [];
+      try { entries = JSON.parse(fs.readFileSync(path.join(root, "raffle", "dummy-entries.json"), "utf8")); } catch (err) { entries = []; }
+      var headers = new Headers();
+      Object.keys(req.headers).forEach(function (k) { headers.set(k, String(req.headers[k])); });
+      var request = new Request("http://127.0.0.1/raffle/notify", {
+        method: req.method,
+        headers: headers,
+        body: req.method === "GET" || req.method === "HEAD" ? undefined : Buffer.concat(chunks)
+      });
+      var env = { RAFFLE_ADMIN_TOKEN: LOCAL_ADMIN_TOKEN, LOCAL_PREVIEW: true };
+      return mod.handleNotify(request, env, mod.createLocalStore(entries));
+    }).then(function (response) {
+      return response.text().then(function (text) {
+        var out = {};
+        response.headers.forEach(function (v, k) { out[k] = v; });
+        res.writeHead(response.status, out);
+        res.end(text);
+      });
+    }).catch(function () { res.writeHead(500); res.end(); });
+  });
+}
 
 http.createServer(function (req, res) {
   var urlPath = decodeURIComponent(req.url.split("?")[0]);
@@ -53,6 +88,7 @@ http.createServer(function (req, res) {
     }).catch(function () { res.writeHead(500); res.end(); });
     return;
   }
+  if (urlPath === "/raffle/notify") { localNotify(req, res); return; }
   if (urlPath === "/upload") {
     var q = req.url.indexOf("?") >= 0 ? req.url.slice(req.url.indexOf("?")) : "";
     res.writeHead(302, { Location: "/upload/" + q });

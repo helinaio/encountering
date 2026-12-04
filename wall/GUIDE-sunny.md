@@ -111,3 +111,33 @@ cd wall && npx wrangler deploy
 在该脚本执行之前，上传页的 `raffleWrite` 必须保持 `false`。这样正式域名不会向库写入新表或新列，现有照片上传不受影响。公开署名仍只写入已有的 `nickname`（社交账号或姓名，不含邮箱）。
 
 开奖需要人工确认后再公布，不要做成自动上墙。抽奖同意文案还没有法务定稿。
+
+### 得主邮件（Resend）· Winner email
+
+得主确认后，工作人员在 `/raffle/` 点「发送得主邮件」，由 Worker 的 `POST /raffle/notify` 经 Resend 发出中英双语邮件。发件地址在 mushenzhen.xyz 下，不是 Helina 的个人邮箱。邮件文案见交付里的 `WINNER_EMAIL_COPY.md`。公布到墙上和发邮件是两个独立动作。
+
+上线前按顺序做：
+
+1. **Resend 加域名并验证 DNS。** 在 Resend 添加 `mushenzhen.xyz`（或它的子域），把它给出的 SPF、DKIM（以及 Resend 要求的其他记录）加到域名 DNS，等状态变成 Verified。DMARC 建议一起配。
+2. **确认发件地址。** 代码里的默认值 `muShenzhen <raffle@mushenzhen.xyz>` 只是占位。用别的地址就设变量 `RAFFLE_FROM`（在 `wrangler.toml` 的 `[vars]` 或 Dashboard 里设，不是密钥）。地址必须在已验证的域名下。
+3. **设密钥。** 在 `wall/` 目录下依次执行，值不要写进代码、聊天或 git：
+   ```bash
+   npx wrangler secret put RESEND_API_KEY
+   npx wrangler secret put RAFFLE_ADMIN_TOKEN
+   npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY
+   ```
+   `RAFFLE_ADMIN_TOKEN` 是工作人员口令（自己生成一串长随机字符），只发给要发邮件的人。`SUPABASE_SERVICE_ROLE_KEY` 在 Supabase Dashboard → Project Settings → API，只能放在 Worker，绝不能出现在页面或 `config.js`。
+4. **执行 SQL。** `sql/mushenzhen-2026-raffle.sql` 末尾新增 `raffle_winners.notified_at` 和 `notify_message_id` 两列（可重复执行）。
+5. **部署。** `cd wall && npx wrangler deploy`。
+6. **确认收件文案日期。** 领取截止日现在是占位 `2026-12-18`，在 `wall/raffle-email.mjs` 的 `COLLECT_BY` 里改，由 Helina 定。
+
+接口行为：
+
+- 必须带 `Authorization: Bearer <RAFFLE_ADMIN_TOKEN>`。没设口令时接口直接返回 503，不会放行。
+- 浏览器只传 `entryId` 和 `roundDate`。姓名和邮箱由 Worker 用 service-role 密钥在服务端读 `raffle_winners` 和 `raffle_entries`，只有 `raffle_winners` 里已有这位得主才会发。邮箱不会出现在公开墙的任何请求里。
+- 幂等：先把 `notified_at` 从空改成当前时间（只会有一个请求成功），再调用 Resend，并带 `Idempotency-Key`。已有 `notified_at` 就返回 `already_sent`，不再发。Resend 报错时会清掉 `notified_at`，可以重试。
+- 没有 `RESEND_API_KEY` 时返回 dry run：只给出完整邮件预览，不发、不记录。请求里带 `"dryRun": true` 也一样。后台就是先用 dry run 显示收件人和预览。
+- 本地预览（`node wall/server.js`）永远是 dry run，用假数据，口令默认 `local-preview-token`，只在本机。
+
+还没做的（上线前仍需要）：真正抽奖后台目前用假数据，**还没有把确认的得主写进 `raffle_winners`**。要先接上这一步（用 service-role 读 `raffle_entries`、写 `raffle_winners`），邮件接口才找得到得主。上线后先用自己的邮箱做一条测试报名，抽中、确认、发一封，确认收到、再点一次不会重发。
+

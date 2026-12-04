@@ -126,7 +126,15 @@
     rows.push(record);
     rows.sort(function (a, b) { return a.roundDate < b.roundDate ? -1 : 1; });
     localStorage.setItem(HISTORY_KEY, JSON.stringify(rows));
-    localStorage.setItem(PUBLISHED_KEY, JSON.stringify(record));
+    // The wall reads this key. It gets the name and photo only, never the email.
+    localStorage.setItem(PUBLISHED_KEY, JSON.stringify({
+      entryId: record.entryId,
+      name: record.name,
+      photoUrl: record.photoUrl,
+      event: record.event,
+      roundDate: record.roundDate,
+      publishedAt: record.publishedAt
+    }));
     return record;
   }
 
@@ -134,9 +142,21 @@
     var rows = history().filter(function (row) { return row.roundDate !== roundDate; });
     localStorage.setItem(HISTORY_KEY, JSON.stringify(rows));
     var latest = rows.length ? rows[rows.length - 1] : null;
-    if (latest) localStorage.setItem(PUBLISHED_KEY, JSON.stringify(latest));
+    if (latest) localStorage.setItem(PUBLISHED_KEY, JSON.stringify({
+      entryId: latest.entryId, name: latest.name, photoUrl: latest.photoUrl,
+      event: latest.event, roundDate: latest.roundDate, publishedAt: latest.publishedAt
+    }));
     else localStorage.removeItem(PUBLISHED_KEY);
     return latest;
+  }
+
+  // Remember in this browser that the server reported the email as sent.
+  function markNotified(roundDate, notifiedAt) {
+    var rows = history().map(function (row) {
+      if (row.roundDate === roundDate) row.notifiedAt = notifiedAt || new Date().toISOString();
+      return row;
+    });
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(rows));
   }
 
   function clearAllPreview() {
@@ -159,6 +179,7 @@
     history: history,
     confirmWinner: confirmWinner,
     unpublishRound: unpublishRound,
+    markNotified: markNotified,
     clearAllPreview: clearAllPreview
   };
 })(window);

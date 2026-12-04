@@ -79,6 +79,16 @@ create policy "raffle winners anon read published" on public.raffle_winners
   for select to anon
   using (published_at is not null and event = 'mushenzhen-2026');
 
+-- 得主邮件（Resend）：由 Worker 的 POST /raffle/notify 用 service-role 密钥读写。
+-- 新增两列，可重复执行。匿名只有上面列出的 select 列权限，读不到这两列。
+-- notified_at 不为空 = 邮件已发过，接口不会再发（防重复）。
+alter table public.raffle_winners add column if not exists notified_at timestamptz;
+alter table public.raffle_winners add column if not exists notify_message_id text;
+
+-- service_role 在 Supabase 里默认有权限；这里写明，方便核对。邮箱仍然只有服务端读得到。
+grant select on table public.raffle_entries to service_role;
+grant select, update on table public.raffle_winners to service_role;
+
 commit;
 
 notify pgrst, 'reload schema';
