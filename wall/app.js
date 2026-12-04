@@ -117,17 +117,39 @@
 
   // ---------- 滚动引擎 ----------
   var wall = $("wall");
-  var rowCount = Math.max(2, Math.min(4, CFG.rows || 3));
   var gap = CFG.gap == null ? 26 : CFG.gap;
-  var wallBox = wall.getBoundingClientRect();
-  var wallPad = parseFloat(getComputedStyle(wall).paddingTop) + parseFloat(getComputedStyle(wall).paddingBottom);
-  var openH = Math.floor((wallBox.height - wallPad) / rowCount) - gap - 8;
-  var photoH = CFG.photoHeight > 0 ? CFG.photoHeight : Math.max(160, openH);
-  // Markup #4: enlarge cards ~10% while keeping tilt / frames.
-  photoH = Math.round(photoH * 1.1);
-  var photoW = Math.round(photoH * 4 / 3);
   var cellTiltSeed = 0;
-  var innerH = photoH - 18; // 卡片内边距 8 + 10
+  var photoH = 160;
+  var photoW = 213;
+  var innerH = 142;
+  var landscapeRows = Math.max(2, Math.min(4, CFG.rows || 2));
+
+  function measureWall() {
+    var box = wall.getBoundingClientRect();
+    var pad = parseFloat(getComputedStyle(wall).paddingTop) + parseFloat(getComputedStyle(wall).paddingBottom);
+    if (isNaN(pad)) pad = 0;
+    return { width: box.width, height: box.height, pad: pad };
+  }
+  // 16:9 venue TVs stay at CFG.rows (2). Square or taller wall areas get 3 rows.
+  function desiredRowCount() {
+    var m = measureWall();
+    var w = m.width || 1;
+    var h = m.height || 0;
+    if (h / w >= 1) return 3;
+    return landscapeRows;
+  }
+  function computePhotoH(count, wallH, wallPad) {
+    var openH = Math.floor((wallH - wallPad) / count) - gap - 8;
+    var h = CFG.photoHeight > 0 ? CFG.photoHeight : Math.max(160, openH);
+    return Math.round(h * 1.1);
+  }
+  function applyMeasuredSizes() {
+    var m = measureWall();
+    var count = Math.max(1, rows.length || desiredRowCount());
+    photoH = computePhotoH(count, m.height, m.pad);
+    photoW = Math.round(photoH * 4 / 3);
+    innerH = photoH - 18;
+  }
 
   // 按图片真实比例修正显示宽度（竖版「遇」卡片完整展示，不被裁切）
   function clipCaption(text) {
@@ -288,15 +310,77 @@
     this.el.style.transform = "translateX(" + this.offset + "px)";
   };
 
+  function resizeCell(cell) {
+    cell.style.height = photoH + "px";
+    cell.style.marginRight = gap + "px";
+    var caption = cell.querySelector(".cap");
+    var imgH = caption ? Math.max(40, innerH - 26) : innerH;
+    var img = cell.querySelector("img");
+    if (!img) return;
+    img.style.height = imgH + "px";
+    img.style.width = Math.round(imgH * 4 / 3) + "px";
+    fitImg(img);
+  }
+  function applyCardSizes() {
+    for (var i = 0; i < rows.length; i++) {
+      rows[i].el.style.height = (photoH + 28) + "px";
+      var cells = rows[i].el.querySelectorAll(".cell");
+      for (var j = 0; j < cells.length; j++) resizeCell(cells[j]);
+    }
+  }
+  function relayoutWall() {
+    var m = measureWall();
+    if (!m.width || !m.height) return;
+    var nextCount = desiredRowCount();
+    var nextH = computePhotoH(nextCount, m.height, m.pad);
+    var widthOnly = nextCount === rows.length && nextH === photoH;
+    if (widthOnly) {
+      rows.forEach(function (r) { r.ensureFilled(); });
+      return;
+    }
+    photoH = nextH;
+    photoW = Math.round(photoH * 4 / 3);
+    innerH = photoH - 18;
+    if (nextCount > rows.length) {
+      while (rows.length < nextCount) {
+        var added = new Row(rows.length % 2 === 0 ? -1 : 1);
+        rows.push(added);
+        counts.push(0);
+        albumItems.forEach(function (item) {
+          added.addCell(item);
+          counts[counts.length - 1]++;
+        });
+      }
+    } else if (nextCount < rows.length) {
+      while (rows.length > nextCount) {
+        var gone = rows.pop();
+        counts.pop();
+        if (gone.el && gone.el.parentNode) gone.el.parentNode.removeChild(gone.el);
+      }
+    }
+    applyCardSizes();
+    rows.forEach(function (r) { r.ensureFilled(); });
+    lastT = performance.now();
+  }
+
   var rows = [];
-  for (var i = 0; i < rowCount; i++) rows.push(new Row(i % 2 === 0 ? -1 : 1));
+  applyMeasuredSizes();
+  var startCount = desiredRowCount();
+  for (var i = 0; i < startCount; i++) rows.push(new Row(i % 2 === 0 ? -1 : 1));
 
   var lastT = performance.now();
-  document.addEventListener("visibilitychange", function () { lastT = performance.now(); });
-  window.addEventListener("resize", function () {
+  var resizeTimer = null;
+  function scheduleRelayout() {
     lastT = performance.now();
-    rows.forEach(function (r) { r.ensureFilled(); });
-  });
+    if (resizeTimer) clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function () {
+      resizeTimer = null;
+      relayoutWall();
+    }, 180);
+  }
+  document.addEventListener("visibilitychange", function () { lastT = performance.now(); });
+  window.addEventListener("resize", scheduleRelayout);
+  window.addEventListener("orientationchange", scheduleRelayout);
   (function loop(now) {
     var dt = Math.min(0.05, (now - lastT) / 1000);
     lastT = now;
@@ -318,6 +402,7 @@
   var counts = rows.map(function () { return 0; });
   // Unique photos in the order they joined the wall (A, then B, then C…).
   var albumOrder = [];
+  var albumItems = [];
 
   function duplicateImage(item) {
     var key = imageKey(item && item.url);
@@ -339,7 +424,10 @@
       counts[i]++;
       if (!firstCell && cell) firstCell = cell;
     }
-    if (firstCell) albumOrder.push(firstCell);
+    if (firstCell) {
+      albumOrder.push(firstCell);
+      albumItems.push(item);
+    }
     for (var ri = 0; ri < rows.length; ri++) rows[ri].ensureFilled();
     $("empty").style.display = "none";
   }
@@ -360,6 +448,7 @@
       if (seenUrls[key] === pid) delete seenUrls[key];
     });
     albumOrder = albumOrder.filter(function (cell) { return cell.dataset.pid !== pid; });
+    albumItems = albumItems.filter(function (entry) { return entry.id !== pid; });
     rows.forEach(function (r) { r.ensureFilled(); });
     if (sb) {
       sb.from("photos").update({ deleted: true }).eq("id", pid)
@@ -381,6 +470,9 @@
   var popupQueue = [];
   var popping = false;
 
+  function isAwardShowing() {
+    return $("popup").classList.contains("award") && $("popup").classList.contains("show");
+  }
   function enqueuePopup(item) {
     if (!item || seen[item.id] || duplicateImage(item)) {
       if (item && item.id) seen[item.id] = true;
@@ -389,9 +481,10 @@
     var key = imageKey(item.url);
     if (key) seenUrls[key] = item.id;
     popupQueue.push(item);
-    if (!popping) nextPopup();
+    if (!popping && !isAwardShowing()) nextPopup();
   }
   function nextPopup() {
+    if (isAwardShowing()) { popping = false; return; }
     var item = popupQueue.shift();
     if (!item) { popping = false; return; }
     popping = true;
@@ -543,7 +636,7 @@
 
   function initialFetch() {
     sb.from("photos")
-      .select("*")
+      .select("id,nickname,message,photo_url,event,deleted,created_at")
       .eq("deleted", false)
       .eq("event", EVENT_SLUG)
       .order("created_at", { ascending: false })
@@ -561,7 +654,7 @@
   function pollNew() {
     if (!lastTime) return;
     sb.from("photos")
-      .select("*")
+      .select("id,nickname,message,photo_url,event,deleted,created_at")
       .eq("deleted", false)
       .eq("event", EVENT_SLUG)
       .gt("created_at", lastTime)
@@ -668,25 +761,80 @@
       while (t && t !== wall && !(t.classList && t.classList.contains("cell"))) t = t.parentNode;
       if (!t || t === wall) return;
       var item = byId[t.dataset.pid];
-      if (item) showFixedPopup(item);
-    });
-    function closeReviewPopup() {
-      $("popup").classList.remove("show", "review");
-    }
-    $("popup").addEventListener("click", function (e) {
-      if (e.target !== $("popup")) return;
-      closeReviewPopup();
-    });
-    $("popup-close").addEventListener("click", function (e) {
-      e.stopPropagation();
-      closeReviewPopup();
-    });
-    document.addEventListener("keydown", function (e) {
-      if (e.key !== "Escape") return;
-      if (!$("popup").classList.contains("review")) return;
-      closeReviewPopup();
+      if (item && !isAwardShowing()) showFixedPopup(item);
     });
   }
+
+  // ---------- 抽奖得主通知：复用现有 #popup 灯箱，只显示姓名，15 秒后自动关闭 ----------
+  var RAFFLE_PUBLISHED_KEY = "mushenzhen-2026-raffle-published";
+  var RAFFLE_SAMPLE_NAME = "Alex Example";
+  var RAFFLE_SAMPLE_PHOTO = "assets/demo/diary.jpg";
+  var AWARD_CAPTION = "请到前台领取 muShenzhen 马克杯。\nPlease collect your muShenzhen mug at the front desk.";
+  var awardDismissed = false;
+  var awardTimer = null;
+
+  function publishedRaffleWinner() {
+    try {
+      var data = JSON.parse(localStorage.getItem(RAFFLE_PUBLISHED_KEY) || "null");
+      if (!data || !data.name || !data.publishedAt) return null;
+      return data;
+    } catch (err) {
+      return null;
+    }
+  }
+  function wantsWinnerPreview() {
+    return /[?&](?:demo|winner)=1(?:&|$)/.test(location.search);
+  }
+  function closeAwardPopup() {
+    if (awardTimer) {
+      clearTimeout(awardTimer);
+      awardTimer = null;
+    }
+    awardDismissed = true;
+    $("popup").classList.remove("show", "review", "award");
+    if (popupQueue.length && !popping) setTimeout(nextPopup, 350);
+  }
+  function closePopup() {
+    if ($("popup").classList.contains("award")) closeAwardPopup();
+    else $("popup").classList.remove("show", "review", "award");
+  }
+  function showAwardPopup() {
+    if (awardDismissed) return;
+    var winner = publishedRaffleWinner();
+    var name = winner && winner.name ? String(winner.name).trim() : "";
+    var url = winner && winner.photoUrl ? String(winner.photoUrl).trim() : "";
+    if (!name && wantsWinnerPreview()) {
+      name = RAFFLE_SAMPLE_NAME;
+      if (!url) url = RAFFLE_SAMPLE_PHOTO;
+    }
+    if (!name) return;
+    if (!url) url = RAFFLE_SAMPLE_PHOTO;
+    if (awardTimer) {
+      clearTimeout(awardTimer);
+      awardTimer = null;
+    }
+    $("popup-img").src = url;
+    $("popup-img").alt = name;
+    $("popup-nick").textContent = name;
+    $("popup-msg").textContent = AWARD_CAPTION;
+    $("popup").classList.add("show", "review", "award");
+    awardTimer = setTimeout(closeAwardPopup, CFG.awardPopupMs || 15000);
+  }
+  $("popup").addEventListener("click", function (e) {
+    if (e.target !== $("popup")) return;
+    if (!$("popup").classList.contains("review") && !$("popup").classList.contains("award")) return;
+    closePopup();
+  });
+  $("popup-close").addEventListener("click", function (e) {
+    e.stopPropagation();
+    closePopup();
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape") return;
+    if (!$("popup").classList.contains("show")) return;
+    if (!$("popup").classList.contains("review") && !$("popup").classList.contains("award")) return;
+    closePopup();
+  });
 
   // ---------- 启动 ----------
   // 调试钩子：控制台可手动加照片验证布局
@@ -702,4 +850,5 @@
     console.info("[照片墙] 未配置 Supabase，进入 demo 模式");
     startDemo();
   }
+  showAwardPopup();
 })();

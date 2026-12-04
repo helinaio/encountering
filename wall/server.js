@@ -29,7 +29,10 @@ var MIME = {
   ".svg": "image/svg+xml",
   ".webp": "image/webp",
   ".ico": "image/x-icon",
-  ".mjs": "text/javascript; charset=utf-8"
+  ".mjs": "text/javascript; charset=utf-8",
+  ".ttf": "font/ttf",
+  ".woff": "font/woff",
+  ".woff2": "font/woff2"
 };
 
 var scheduleReady = import("./schedule.mjs");
@@ -57,6 +60,13 @@ http.createServer(function (req, res) {
     return;
   }
   if (urlPath === "/upload/") urlPath = "/upload/index.html";
+  if (urlPath === "/raffle") {
+    var rq = req.url.indexOf("?") >= 0 ? req.url.slice(req.url.indexOf("?")) : "";
+    res.writeHead(302, { Location: "/raffle/" + rq });
+    res.end();
+    return;
+  }
+  if (urlPath === "/raffle/") urlPath = "/raffle/index.html";
   if (urlPath === "/") urlPath = "/index.html";
   var file = path.join(root, path.normalize(urlPath));
   if (file.indexOf(root) !== 0) { res.writeHead(403); res.end(); return; }

@@ -101,3 +101,13 @@ cd wall && npx wrangler deploy
 - 分享菜单里 App 的顺序由系统决定。
 - 免费 Supabase 大约闲置 7 天会暂停。暂停后再在 Dashboard 里 Resume。
 - Pages 预览读的是 `schedule-sample.json`，不是线上 `/events/now`。
+
+## 抽奖 · Raffle
+
+额外的随机抽奖，不改现有优质投稿奖励流程。奖品是 muShenzhen 马克杯，开奖日为 2026 年 12 月 7、10、13、16 日（Asia/Shanghai）。
+
+准备上线抽奖时，在 SQL Editor 执行 `sql/mushenzhen-2026-raffle.sql`。邮箱只存在 `raffle_entries`，匿名密钥不能读这张表。公开墙不要查询邮箱。得主表 `raffle_winners` 只保存姓名、轮次和 `published_at`，匿名只能读取已公布的行。
+
+在该脚本执行之前，上传页的 `raffleWrite` 必须保持 `false`。这样正式域名不会向库写入新表或新列，现有照片上传不受影响。公开署名仍只写入已有的 `nickname`（社交账号或姓名，不含邮箱）。
+
+开奖需要人工确认后再公布，不要做成自动上墙。抽奖同意文案还没有法务定稿。
