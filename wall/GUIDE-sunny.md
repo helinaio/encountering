@@ -139,5 +139,28 @@ cd wall && npx wrangler deploy
 - 没有 `RESEND_API_KEY` 时返回 dry run：只给出完整邮件预览，不发、不记录。请求里带 `"dryRun": true` 也一样。后台就是先用 dry run 显示收件人和预览。
 - 本地预览（`node wall/server.js`）永远是 dry run，用假数据，口令默认 `local-preview-token`，只在本机。
 
-还没做的（上线前仍需要）：真正抽奖后台目前用假数据，**还没有把确认的得主写进 `raffle_winners`**。要先接上这一步（用 service-role 读 `raffle_entries`、写 `raffle_winners`），邮件接口才找得到得主。上线后先用自己的邮箱做一条测试报名，抽中、确认、发一封，确认收到、再点一次不会重发。
+得主现在由后台确认时写进 `raffle_winners`（见下一节），所以邮件接口找得到已确认的得主。上线后先用自己的邮箱做一条测试报名，抽中、确认、发一封，确认收到、再点一次不会重发。
+
+### 抽奖后台和墙上得主 · Admin and wall winners
+
+后台 `/raffle/` 读真实报名，抽签仍在浏览器里按原来的规则（同一邮箱每轮一条、已中奖的不再参加）。确认得主时写进 `raffle_winners`，公布时写 `published_at`。墙每 20 秒读一次已公布的得主，用同一个白框灯箱弹出照片和姓名，停 15 秒。
+
+三个接口都在 Worker 里，用同一个 `RAFFLE_ADMIN_TOKEN`：
+
+- `GET /raffle/admin/state?round=YYYY-MM-DD`：这一轮的报名和全部得主（含邮箱，只给持口令的人）。
+- `POST /raffle/admin/confirm`：服务器按同样的规则再检查一遍，通过了才插入得主。每个活动每一轮只能有一位。
+- `POST /raffle/admin/publish` 和 `POST /raffle/admin/retract`：公布，或撤销（已经发过邮件的得主不能撤销）。
+
+所以除了上面「得主邮件」里的步骤，还要：
+
+1. SQL 已包含：`raffle_winners.photo_url`、匿名只读 `id, name, photo_url, round_date, published_at`、service-role 对得主表的读写权限。仍是同一份 `sql/mushenzhen-2026-raffle.sql`，可重复执行。
+2. 密钥同上：`SUPABASE_SERVICE_ROLE_KEY`、`RAFFLE_ADMIN_TOKEN`（以及发信用的 `RESEND_API_KEY`）。没配时后台会显示「数据库还没设置好」，不会报错或写库。
+3. 部署后打开 `https://mufriends.mushenzhen.xyz/raffle/`，输入口令，应该能看到当前这一轮的真实报名。
+4. 把 `wall/config.js` 里的 `raffleWinnersRead` 改成 `true` 再部署。默认是 `false`：在这之前线上墙完全不会请求得主表。即使改成 `true`，表不存在时墙也只是静默什么都不显示。
+5. 测一遍：上传页用自己的邮箱报名一条（需要 `raffleWrite: true`）→ 后台抽签、确认 → 墙上约 20 秒内弹出得主 → 刷新墙不会再弹同一位（记在这台浏览器的 `localStorage`，键 `mushenzhen-2026-raffle-shown`，清掉就能重看）。
+6. 墙上只读 `id, name, photo_url, round_date, published_at`，匿名密钥读不到邮箱、entry_id 或邮件状态。后台的邮箱只经过 Worker 的口令接口。
+
+墙一次只弹一位：如果一块屏幕是刚打开的、有好几位已公布但没弹过的得主，只弹最新那位，其余记为已看过。
+
+本机预览：`node wall/server.js` 自带一个内存里的假数据库，后台和得主弹窗都能完整演示（口令 `local-preview-token`，墙地址加 `&raffleSim=1`）。重启就清空。
 

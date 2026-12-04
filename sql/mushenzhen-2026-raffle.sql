@@ -42,6 +42,7 @@ create table if not exists public.raffle_winners (
   name text not null,
   round_date date not null,
   published_at timestamptz,
+  photo_url text,
   created_at timestamptz not null default now()
 );
 
@@ -69,10 +70,14 @@ create policy "raffle entries anon insert" on public.raffle_entries
     and char_length(coalesce(social_handle, '')) <= 80
   );
 
--- 得主表：匿名只能读取已公布的行（姓名、轮次、公布时间），不能写入。
--- 不要把 entry_id 之外的报名信息暴露给匿名密钥。entry_id 本身不含邮箱。
+-- 得主表：匿名只能读取已公布的行（姓名、照片、轮次、公布时间），不能写入。
+-- 墙上轮询读的就是这个 select：id, name, photo_url, round_date, published_at。
+-- entry_id、notified_at、notify_message_id 不在匿名可读列里；邮箱只在 raffle_entries。
+-- photo_url 只是已经公开的上墙照片地址。可重复执行：旧库先补列再授权。
+alter table public.raffle_winners add column if not exists photo_url text;
+
 revoke all on table public.raffle_winners from anon, authenticated;
-grant select (id, event, name, round_date, published_at) on table public.raffle_winners to anon;
+grant select (id, event, name, round_date, published_at, photo_url) on table public.raffle_winners to anon;
 
 drop policy if exists "raffle winners anon read published" on public.raffle_winners;
 create policy "raffle winners anon read published" on public.raffle_winners
@@ -85,9 +90,11 @@ create policy "raffle winners anon read published" on public.raffle_winners
 alter table public.raffle_winners add column if not exists notified_at timestamptz;
 alter table public.raffle_winners add column if not exists notify_message_id text;
 
+-- 后台（Worker 的 /raffle/admin/*）也用 service-role 密钥：读报名、确认得主时插入一行、
+-- 公布时写 published_at、撤销时删除（已发过邮件的不会被删）。
 -- service_role 在 Supabase 里默认有权限；这里写明，方便核对。邮箱仍然只有服务端读得到。
 grant select on table public.raffle_entries to service_role;
-grant select, update on table public.raffle_winners to service_role;
+grant select, insert, update, delete on table public.raffle_winners to service_role;
 
 commit;
 

@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { handleNotify, createLocalStore } from "./raffle-notify.mjs";
+import { handleNotify } from "./raffle-notify.mjs";
+import { handleAdmin, createSimStore } from "./raffle-admin.mjs";
 import { renderWinnerEmail, roundLabels, DEFAULT_FROM } from "./raffle-email.mjs";
 
 var ID = "11111111-1111-4111-8111-111111111111";
@@ -62,14 +63,21 @@ test("no RESEND_API_KEY: dry run returns the rendered email, sends and records n
   });
 });
 
-test("local preview never sends even if a key is present", async function () {
+test("local preview never sends even if a key is present, and only finds confirmed winners", async function () {
+  var sim = createSimStore([{ id: "preview-01", event: "mushenzhen-2026", name: "Maya Chen", email: "maya.chen.preview@example.com", optedIn: true, deleted: false, photoUrl: "assets/demo/diary.jpg", createdAt: "2026-12-01T14:20:00+08:00" }]);
+  var env = { RAFFLE_ADMIN_TOKEN: TOKEN, RESEND_API_KEY: "re_fake", LOCAL_PREVIEW: true };
+  var body = { entryId: "preview-01", roundDate: "2026-12-07" };
   await withFetch(async function () { throw new Error("must not call fetch"); }, async function () {
-    var res = await handleNotify(req({ entryId: "preview-01", roundDate: "2026-12-07" }),
-      { RAFFLE_ADMIN_TOKEN: TOKEN, RESEND_API_KEY: "re_fake", LOCAL_PREVIEW: true },
-      createLocalStore([{ id: "preview-01", event: "mushenzhen-2026", name: "Maya Chen", email: "maya.chen.preview@example.com" }]));
+    // Not confirmed yet: the notify endpoint cannot find a winner.
+    assert.equal((await handleNotify(req(body), env, sim)).status, 404);
+    // Staff confirm through the admin route, then notify finds the winner.
+    var confirm = await handleAdmin(new Request("https://example.test/raffle/admin/confirm", { method: "POST", headers: { authorization: "Bearer " + TOKEN }, body: JSON.stringify(body) }), env, sim);
+    assert.equal(confirm.status, 200);
+    var res = await handleNotify(req(body), env, sim);
     var data = await res.json();
     assert.equal(data.status, "dry_run");
     assert.equal(data.reason, "local_preview");
+    assert.equal(data.to, "maya.chen.preview@example.com");
   });
 });
 

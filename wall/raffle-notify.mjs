@@ -15,7 +15,7 @@ var RESEND_URL = "https://api.resend.com/emails";
 var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 var MAX_BODY = 2048;
 
-function json(status, body) {
+export function json(status, body) {
   return new Response(JSON.stringify(body), {
     status: status,
     headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" }
@@ -36,6 +36,17 @@ async function tokenOk(given, expected) {
   return diff === 0;
 }
 
+// Staff auth shared by every /raffle/* server route. Fails closed when no token is
+// configured on the server. Returns a Response to send back, or null when allowed.
+export async function authorize(request, env) {
+  var expected = env.RAFFLE_ADMIN_TOKEN;
+  if (!expected) return json(503, { ok: false, error: "admin_token_not_configured" });
+  var auth = request.headers.get("authorization") || "";
+  var given = auth.indexOf("Bearer ") === 0 ? auth.slice(7).trim() : "";
+  if (!given || !(await tokenOk(given, expected))) return json(401, { ok: false, error: "unauthorized" });
+  return null;
+}
+
 function placeholders(from) {
   var list = [];
   if (from === DEFAULT_FROM) list.push("from-address (Sunny confirms after the Resend domain is verified)");
@@ -46,12 +57,8 @@ function placeholders(from) {
 export async function handleNotify(request, env, store) {
   if (request.method !== "POST") return json(405, { ok: false, error: "method_not_allowed" });
 
-  // Staff auth. Fail closed when no token is configured.
-  var expected = env.RAFFLE_ADMIN_TOKEN;
-  if (!expected) return json(503, { ok: false, error: "admin_token_not_configured" });
-  var auth = request.headers.get("authorization") || "";
-  var given = auth.indexOf("Bearer ") === 0 ? auth.slice(7).trim() : "";
-  if (!given || !(await tokenOk(given, expected))) return json(401, { ok: false, error: "unauthorized" });
+  var denied = await authorize(request, env);
+  if (denied) return denied;
 
   var raw = await request.text();
   if (raw.length > MAX_BODY) return json(413, { ok: false, error: "body_too_large" });
@@ -170,19 +177,5 @@ export function createSupabaseStore(env) {
     async recordMessage(id, messageId) {
       await fetch(base + "?id=eq." + id, { method: "PATCH", headers: headers(), body: JSON.stringify({ notify_message_id: messageId }) });
     }
-  };
-}
-
-/* Local preview store: dummy entries only, read from disk by server.js. Never sends. */
-export function createLocalStore(entries) {
-  return {
-    allowAnyEntryId: true,
-    async findWinner(entryId) {
-      var e = (entries || []).filter(function (x) { return x.id === entryId && x.event === EVENT; })[0];
-      if (!e) return null;
-      return { id: "local-" + e.id, name: e.name, email: e.email, notifiedAt: null };
-    },
-    async claim() { return false; },
-    async release() {}
   };
 }
