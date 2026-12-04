@@ -14,9 +14,8 @@
   })();
   if (EVENT_SLUG) $("event-editor").dataset.active = "1";   // 活动编辑表单只在活动页的管理模式出现
 
-  // ---------- 顶栏：活动名 + 日期场地 + 官方 logo ----------
-  // Black block under the logo. A live schedule can pass a name later.
-  // Empty, or a name that is only the slug, falls back to the config event.
+  // ---------- 顶栏：上海日期 + 官方 logo ----------
+  // The black block is today's date in Asia/Shanghai. ?now= previews another day.
   function currentEventName(name) {
     var text = name ? String(name).trim() : "";
     if (!text) return CFG.eventName || "muShenzhen 2026";
@@ -36,29 +35,32 @@
     if (scheduleApplied) return;
     setEventTitle(currentEventName(name));
   }
-  function showScheduleTitle(title) {
-    scheduleApplied = true;
-    setEventTitle(title || currentEventName(""));
-  }
-  function loadScheduleName() {
-    var schedule = window.MushenzhenSchedule;
-    if (!schedule) return;
+  function wallNowMs() {
     var nowValue = "";
     var match = /[?&]now=([^&]+)/.exec(location.search);
     if (match) nowValue = decodeURIComponent(match[1]);
-    var nowMs = schedule.parseNowParam(nowValue, Date.now());
-    var live = location.hostname === "mufriends.mushenzhen.xyz";
-    var url = live ? "/events/now?now=" + encodeURIComponent(new Date(nowMs).toISOString()) : "schedule-sample.json";
-    fetch(url).then(function (res) {
-      if (!res.ok) throw new Error("schedule");
-      return res.json();
-    }).then(function (data) {
-      var running = (data && (data.source === "sola" || data.source === "sample"))
-        ? (data.events || [])
-        : schedule.runningAt(schedule.normalizeList(data), nowMs);
-      var current = schedule.chooseCurrent(running);
-      showScheduleTitle(current ? current.title : "");
-    }).catch(function () {});
+    var schedule = window.MushenzhenSchedule;
+    if (schedule && schedule.parseNowParam) return schedule.parseNowParam(nowValue, Date.now());
+    if (!nowValue) return Date.now();
+    var ms = Date.parse(String(nowValue).trim().replace(" ", "+"));
+    return isNaN(ms) ? Date.now() : ms;
+  }
+  function loadScheduleName() {
+    var when = new Date(wallNowMs());
+    var zh = new Intl.DateTimeFormat("zh-CN", {
+      timeZone: "Asia/Shanghai",
+      year: "numeric",
+      month: "long",
+      day: "numeric"
+    }).format(when);
+    var en = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Shanghai",
+      day: "numeric",
+      month: "short",
+      year: "numeric"
+    }).format(when);
+    scheduleApplied = true;
+    setEventTitle(zh + " / " + en);
   }
   function renderSlogan(text) {
     var pill = $("slogan-pill");
@@ -208,55 +210,54 @@
     return cell;
   };
 
-  // 该行内容总宽（含间距）
-  Row.prototype.rowWidth = function () {
+  // One cell per photo. A short row keeps scrolling; cloning would show the same image twice.
+  Row.prototype.ensureFilled = function () {
+    var spacers = this.el.querySelectorAll(".spacer");
+    for (var s = 0; s < spacers.length; s++) spacers[s].parentNode.removeChild(spacers[s]);
+    var clones = this.el.querySelectorAll('[data-clone="1"]');
+    for (var c = 0; c < clones.length; c++) clones[c].parentNode.removeChild(clones[c]);
+  };
+
+  Row.prototype.contentWidth = function () {
     var w = 0;
     for (var c = this.el.firstElementChild; c; c = c.nextElementSibling) w += c.offsetWidth + gap;
     return w;
   };
-
-  // 把这一行的照片重复到至少两倍视口宽，循环时没有空白段。
-  Row.prototype.ensureFilled = function () {
-    var spacers = this.el.querySelectorAll(".spacer");
-    for (var s = 0; s < spacers.length; s++) spacers[s].parentNode.removeChild(spacers[s]);
-    if (!this.origins.length) return;
-    var need = Math.max(wall.clientWidth, window.innerWidth) * 2;
-    var guard = 0;
-    var n = this.origins.length;
-    while (this.rowWidth() < need && guard < n * 40) {
-      var src = this.origins[guard % n];
-      var copy = src.cloneNode(true);
-      copy.dataset.clone = "1";
-      copy.removeAttribute("data-origin");
-      this.el.appendChild(copy);
-      guard++;
-      if (!src.offsetWidth) break;
-    }
-  };
-
   Row.prototype.tick = function (dt) {
     var speed = (CFG.speed || 42) * dt;
     var first = this.el.firstElementChild;
     if (!first) return;
-    if (this.dir === -1) {
+    var total = this.contentWidth();
+    var view = wall.clientWidth || window.innerWidth;
+    // Enough unique photos to cover the screen: recycle the single copy.
+    // Too few: slide the short row across and bring it back from the other side.
+    if (total >= view) {
+      if (this.dir === -1) {
+        this.offset -= speed;
+        var w = first.offsetWidth + gap;
+        if (this.offset <= -w) { this.el.appendChild(first); this.offset += w; }
+      } else {
+        if (this.offset > 0) this.offset = -(first.offsetWidth + gap);
+        this.offset += speed;
+        if (this.offset >= 0) {
+          var last = this.el.lastElementChild;
+          var wl = last.offsetWidth + gap;
+          this.el.insertBefore(last, first);
+          this.offset -= wl;
+        }
+      }
+    } else if (this.dir === -1) {
       this.offset -= speed;
-      var w = first.offsetWidth + gap;
-      if (this.offset <= -w) { this.el.appendChild(first); this.offset += w; }
+      if (total > 0 && this.offset <= -total) this.offset = view;
     } else {
       this.offset += speed;
-      if (this.offset >= 0) {
-        var last = this.el.lastElementChild;
-        var wl = last.offsetWidth + gap;
-        this.el.insertBefore(last, first);
-        this.offset -= wl;
-      }
+      if (total > 0 && this.offset >= view) this.offset = -total;
     }
     this.el.style.transform = "translateX(" + this.offset + "px)";
   };
 
   var rows = [];
   for (var i = 0; i < rowCount; i++) rows.push(new Row(i % 2 === 0 ? -1 : 1));
-  rows.forEach(function (r) { if (r.dir === 1) r.offset = -photoW - gap; });
 
   var lastT = performance.now();
   document.addEventListener("visibilitychange", function () { lastT = performance.now(); });
@@ -272,12 +273,31 @@
   })(lastT);
 
   // ---------- 照片集合管理 ----------
+  // Same image, even with a different caption, is one photograph.
+  function imageKey(url) {
+    var u = String(url || "");
+    if (!u) return "";
+    if (u.slice(0, 5) === "data:") return u;
+    var cut = u.search(/[?#]/);
+    return cut === -1 ? u : u.slice(0, cut);
+  }
   var seen = {};
+  var seenUrls = {};
   var counts = rows.map(function () { return 0; });
 
+  function duplicateImage(item) {
+    var key = imageKey(item && item.url);
+    if (!key) return true;
+    var owner = seenUrls[key];
+    return !!(owner && owner !== item.id);
+  }
+
   function addToWall(item) {
-    if (seen[item.id]) return;
+    if (!item || seen[item.id]) return;
+    if (duplicateImage(item)) { seen[item.id] = true; return; }
     seen[item.id] = true;
+    var key = imageKey(item.url);
+    if (key) seenUrls[key] = item.id;
     var idx = 0;
     for (var i = 1; i < rows.length; i++) if (counts[i] < counts[idx]) idx = i;
     rows[idx].addCell(item);
@@ -297,6 +317,9 @@
         rows[rowIdx].origins = rows[rowIdx].origins.filter(function (origin) { return origin.dataset.pid !== pid; });
       }
     }
+    Object.keys(seenUrls).forEach(function (key) {
+      if (seenUrls[key] === pid) delete seenUrls[key];
+    });
     rows.forEach(function (r) { r.ensureFilled(); });
     if (sb) {
       sb.from("photos").update({ deleted: true }).eq("id", pid)
@@ -319,6 +342,12 @@
   var popping = false;
 
   function enqueuePopup(item) {
+    if (!item || seen[item.id] || duplicateImage(item)) {
+      if (item && item.id) seen[item.id] = true;
+      return;
+    }
+    var key = imageKey(item.url);
+    if (key) seenUrls[key] = item.id;
     popupQueue.push(item);
     if (!popping) nextPopup();
   }
@@ -579,24 +608,19 @@
     var posters = [
       { url: "assets/demo/focus.jpg", message: "记录正在创造的项目，把现场的过程留给后来的人再看一眼", nickname: "" },
       { url: "assets/demo/diary.jpg", message: "", nickname: "@joedoe (Instagram)" },
-      { url: "assets/demo/rewards.jpg", message: "来领取特别奖励", nickname: "@joedoe (Instagram)" },
-      { url: "assets/demo/diary.jpg", message: "", nickname: "" }
+      { url: "assets/demo/rewards.jpg", message: "来领取特别奖励", nickname: "@joedoe (Instagram)" }
     ];
     var byId = {};
-    var n = 0;
-    for (var round = 0; round < 3; round++) {
-      for (var s = 0; s < posters.length; s++) {
-        var shot = posters[s];
-        var item = {
-          id: "demo-" + n,
-          url: shot.url,
-          message: shot.message,
-          nickname: shot.nickname
-        };
-        byId[item.id] = item;
-        addToWall(item);
-        n++;
-      }
+    for (var s = 0; s < posters.length; s++) {
+      var shot = posters[s];
+      var item = {
+        id: "demo-" + s,
+        url: shot.url,
+        message: shot.message,
+        nickname: shot.nickname
+      };
+      byId[item.id] = item;
+      addToWall(item);
     }
     wall.addEventListener("click", function (e) {
       var t = e.target;
