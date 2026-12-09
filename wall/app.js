@@ -15,26 +15,9 @@
   if (EVENT_SLUG) $("event-editor").dataset.active = "1";   // 活动编辑表单只在活动页的管理模式出现
 
   // ---------- 顶栏：上海日期 + 官方 logo ----------
-  // The black block is today's date in Asia/Shanghai. ?now= previews another day.
-  function currentEventName(name) {
-    var text = name ? String(name).trim() : "";
-    if (!text) return CFG.eventName || "muShenzhen 2026";
-    return text;
-  }
-  var scheduleApplied = false;
-  function setEventTitle(text) {
-    var block = $("date-block");
-    var raw = text || "";
-    var cut = raw.indexOf(" / ");
-    var shown = cut === -1 ? raw : raw.slice(0, cut) + "\n" + raw.slice(cut + 3);
-    if (Array.from(shown).length > 180) shown = Array.from(shown).slice(0, 180).join("") + "…";
-    block.textContent = shown;
-    block.title = raw;
-  }
-  function renderCurrentEventName(name) {
-    if (scheduleApplied) return;
-    setEventTitle(currentEventName(name));
-  }
+  // The black block is today's date in Asia/Shanghai (?now= previews another day). Once staff
+  // save a name and/or date in the M-mode panel, the block shows those instead. The line under
+  // the logo is the brand line "A — CITY — FOR — MAKERS" until staff save a slogan.
   function wallNowMs() {
     var nowValue = "";
     var match = /[?&]now=([^&]+)/.exec(location.search);
@@ -45,8 +28,24 @@
     var ms = Date.parse(String(nowValue).trim().replace(" ", "+"));
     return isNaN(ms) ? Date.now() : ms;
   }
-  function loadScheduleName() {
-    var when = new Date(wallNowMs());
+  // Each line is its own span: stacked on narrow screens, one line (joined by its separator)
+  // on wide TV layouts, where the header is a single row to leave more height for the photos.
+  function setTitleLines(lines, seps) {
+    var block = $("date-block");
+    block.textContent = "";
+    var all = [];
+    lines.forEach(function (text, i) {
+      var span = document.createElement("span");
+      span.className = "ln";
+      span.textContent = Array.from(text).length > 90 ? Array.from(text).slice(0, 90).join("") + "…" : text;
+      if (i) span.setAttribute("data-sep", seps && seps[i] ? seps[i] : " ");
+      block.appendChild(span);
+      all.push(text);
+    });
+    block.title = all.join(" ");
+  }
+  function dateLabels(ms) {
+    var when = new Date(ms);
     var parts = new Intl.DateTimeFormat("en-US", {
       timeZone: "Asia/Shanghai",
       year: "numeric",
@@ -55,9 +54,6 @@
     }).formatToParts(when);
     var map = {};
     for (var i = 0; i < parts.length; i++) map[parts[i].type] = parts[i].value;
-    var year = map.year;
-    var monthNum = String(parseInt(map.month, 10));
-    var dayNum = String(parseInt(map.day, 10));
     var en = new Intl.DateTimeFormat("en-US", {
       timeZone: "Asia/Shanghai",
       year: "numeric",
@@ -65,24 +61,73 @@
       day: "numeric"
     }).format(when);
     // English first. Spaces around 年 / 月 / 日 as marked.
-    var zh = year + " 年 " + monthNum + " 月 " + dayNum + " 日";
-    scheduleApplied = true;
-    setEventTitle(en + " /\n" + zh);
+    return { en: en, zh: map.year + " 年 " + parseInt(map.month, 10) + " 月 " + parseInt(map.day, 10) + " 日" };
   }
+  function setDateTitle(ms) {
+    var d = dateLabels(ms);
+    setTitleLines([d.en + " /", d.zh], [null, " "]);
+  }
+  var MAKERS_DEFAULT = $("makers-line").textContent;
   function renderSlogan(text) {
-    var pill = $("slogan-pill");
-    if (!pill) return;
-    if (text) { pill.textContent = text; pill.style.display = "inline-block"; }
-    else { pill.style.display = "none"; }
+    $("makers-line").textContent = String(text || "").trim() || MAKERS_DEFAULT;
+  }
+
+  // ---------- 管理模式保存的活动信息（名称 / 日期 / 标语）----------
+  // Saved on this screen (localStorage) so it shows at once and survives a reload, and also
+  // written to the events table when the database is reachable. A value equal to the config
+  // default counts as "not set", so saving the untouched panel keeps today's date and the
+  // brand line.
+  var EDIT_KEY = "mushenzhen-wall-event-edit:" + (EVENT_SLUG || "");
+  var currentEvent = null;
+  function readEdit() {
+    try {
+      var o = JSON.parse(localStorage.getItem(EDIT_KEY) || "null");
+      return o && typeof o === "object" ? o : null;
+    } catch (err) { return null; }
+  }
+  function writeEdit(row) {
+    try { localStorage.setItem(EDIT_KEY, JSON.stringify(row)); } catch (err) {}
+  }
+  function pick(ov, key, dbValue, dflt) {
+    var v = key in ov ? ov[key] : dbValue;
+    v = String(v == null ? "" : v).trim();
+    return v === dflt ? "" : v;
+  }
+  function customEvent() {
+    var ov = readEdit() || {};
+    var db = currentEvent || {};
+    return {
+      name: pick(ov, "name", db.name === db.slug ? "" : db.name, CFG.eventName || ""),
+      date: pick(ov, "date", db.date, CFG.eventDate || ""),
+      slogan: pick(ov, "slogan", db.slogan, "")
+    };
+  }
+  function renderHeader() {
+    var ed = customEvent();
+    var ms = ed.date ? Date.parse(ed.date + "T12:00:00+08:00") : NaN;
+    if (ed.name && !isNaN(ms)) {
+      var d = dateLabels(ms);
+      setTitleLines([ed.name, d.en + " · " + d.zh], [null, " · "]);
+    } else if (ed.name) {
+      var cut = ed.name.indexOf(" / ");
+      if (cut === -1) setTitleLines([ed.name]);
+      else setTitleLines([ed.name.slice(0, cut), ed.name.slice(cut + 3)], [null, " / "]);
+    } else if (!isNaN(ms)) {
+      setDateTitle(ms);
+    } else {
+      setDateTitle(wallNowMs());
+    }
+    renderSlogan(ed.slogan);
+  }
+  function fillEditor() {
+    if (!$("ee-name")) return;
+    var ed = customEvent();
+    var db = currentEvent || {};
+    $("ee-name").value = ed.name || (db.name && db.name !== db.slug ? db.name : (CFG.eventName || ""));
+    $("ee-date").value = ed.date || db.date || CFG.eventDate || "";
+    $("ee-slogan").value = ed.slogan;
   }
   var knownSlug = CFG.eventSlug || "mushenzhen-2026";
-  if (!EVENT_SLUG || EVENT_SLUG === knownSlug) {
-    renderCurrentEventName(CFG.eventName || "照片墙");
-    renderSlogan(CFG.slogan || CFG.eventLine || "");
-  } else {
-    renderCurrentEventName("");
-    renderSlogan("");
-  }
 
   var logoSrc = CFG.logoUrl || window.WALL_LOGO_BLACK || "";
   if (logoSrc) {
@@ -558,8 +603,6 @@
   }
 
   // ---------- 活动信息：读 events 表，slug 先行自动建档 ----------
-  var currentEvent = null;
-
   function loadEvent(slug, next) {
     sb.from("events").select("*").eq("slug", slug).limit(1)
       .then(function (res) {
@@ -590,36 +633,31 @@
 
   function applyEvent(ev) {
     currentEvent = ev;
-    var known = ev.slug === (CFG.eventSlug || "mushenzhen-2026");
-    var name = ev.name || "";
-    if (!name || name === ev.slug) name = "";
-    renderCurrentEventName(name);
-    var line = ev.slogan || "";
-    if (!line && known) line = CFG.eventLine || "";
-    renderSlogan(line || ev.date || "");
-    // 管理模式的活动编辑表单回填
-    if ($("ee-name")) {
-      $("ee-name").value = ev.name || "";
-      $("ee-date").value = ev.date || "";
-      $("ee-slogan").value = ev.slogan || "";
-    }
+    renderHeader();
+    fillEditor();   // 管理模式的活动编辑表单回填
   }
 
-  // 管理模式：保存活动信息
+  // 管理模式：保存活动信息。先存到本屏并立刻显示，再尽量写进数据库。
   if ($("ee-save")) {
     $("ee-save").addEventListener("click", function () {
-      if (!sb || !EVENT_SLUG) return;
+      if (!EVENT_SLUG) return;
       var row = {
         name: $("ee-name").value.trim(),
         date: $("ee-date").value,
         slogan: $("ee-slogan").value.trim()
       };
-      sb.from("events").update(row).eq("slug", EVENT_SLUG).then(function (res) {
-        var btn = $("ee-save");
-        if (res.error) { btn.textContent = "保存失败，重试 · Failed"; console.warn(res.error); return; }
-        applyEvent(Object.assign({ slug: EVENT_SLUG }, row));
-        btn.textContent = "已保存 ✓ · Saved";
-        setTimeout(function () { btn.textContent = "保存 · Save"; }, 2000);
+      writeEdit(row);
+      renderHeader();
+      var btn = $("ee-save");
+      function flash(text) {
+        btn.textContent = text;
+        setTimeout(function () { btn.textContent = "保存 · Save"; }, 2500);
+      }
+      if (!sb) { flash("已保存在本屏 ✓ · Saved on this screen"); return; }
+      sb.from("events").update({ name: row.name, date: row.date || null, slogan: row.slogan }).eq("slug", EVENT_SLUG).then(function (res) {
+        if (res.error) { console.warn("活动信息云端保存失败（本屏已保存）", res.error); flash("已保存在本屏，云端未同步 · Saved here, not synced"); return; }
+        currentEvent = Object.assign({}, currentEvent || {}, { slug: EVENT_SLUG }, row);
+        flash("已保存 ✓ · Saved");
       });
     });
   }
@@ -922,7 +960,8 @@
   window.__wall = { add: addToWall, addBatch: addBatchToWall, popup: enqueuePopup, remove: removePhoto, rows: function () { return rows; }, album: function () { return albumIds(); } };
 
   var sbCfg = CFG.supabase || {};
-  loadScheduleName();
+  renderHeader();
+  fillEditor();
   if (isReadOnlyDemo()) {
     startFixedDemo();
   } else if (sbCfg.url && sbCfg.anonKey) {
