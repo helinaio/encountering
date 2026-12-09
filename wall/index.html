@@ -196,11 +196,15 @@
   #popup-msg:empty { display: none; }
   /* Winner only: wider card, about 1.6x (≈36% of a 16:9 screen), never wider than the screen. */
   #popup.award #popup-card { max-height: 88vh; width: min(700px, calc(100vw - 24px)); max-width: min(700px, calc(100vw - 24px)); }
+  /* Winner only: the name sits tight, with no padding around it; the wrapper adds no line gap. */
   #popup.award #popup-nick {
     font-size: 26px;
     background: #FFFFFF; color: #212121;
-    padding: 8px 14px;
+    padding: 0 14px;
+    line-height: 1.1;
+    margin-top: 10px;
   }
+  #popup.award #popup-nick-wrap { line-height: 0; }
   /* Winner only: a congratulations banner above the photo, and a line-style mug beside the
      collect line. The banner is black with lime type; the mug sits on a black tile in lime
      (the brand icon is lime on dark, never lime on white). Hidden for ordinary new-photo popups. */
@@ -220,15 +224,16 @@
   /* Winner only: the mug tile is a sticker on the bottom-left corner of the photo frame.
      The popup photo frame is not tilted, so the tile leans a little to the left (-3deg),
      like the tilted cards on the wall. Lime mug on a black tile: never lime on white. */
-  #popup.award #popup-photo { display: inline-block; position: relative; max-width: 100%; line-height: 0; }
+  /* block (not inline-block) so no baseline gap appears under the photo */
+  #popup.award #popup-photo { display: block; width: fit-content; margin: 0 auto; position: relative; max-width: 100%; line-height: 0; }
   #popup.award .mug {
     display: flex; align-items: center; justify-content: center;
     position: absolute; left: 0; bottom: 0;
     width: 126px; height: 126px; background: #000000;
-    transform: translate(-16px, 12px) rotate(-3deg);
+    transform: translate(-16px, 0) rotate(-3deg);
   }
   #popup.award .mug svg { width: 92px; height: 92px; display: block; }
-  #popup.award #popup-msgrow { margin-top: 8px; }
+  #popup.award #popup-msgrow { margin-top: 3px; }
   #popup.award #popup-msg {
     font-size: 18px;
     max-width: 380px; margin-left: auto; margin-right: auto; margin-top: 0; text-align: center;
@@ -246,9 +251,9 @@
     #popup.award #award-head { padding: 8px 50px 9px; margin-bottom: 10px; }
     #award-head .zh { font-size: 26px; }
     #award-head .en { font-size: 17px; }
-    #popup.award #popup-nick { font-size: 20px; margin-top: 10px; padding: 6px 12px; }
-    #popup.award #popup-msgrow { margin-top: 5px; }
-    #popup.award .mug { width: 88px; height: 88px; transform: translate(-10px, 8px) rotate(-3deg); }
+    #popup.award #popup-nick { font-size: 20px; margin-top: 8px; padding: 0 12px; }
+    #popup.award #popup-msgrow { margin-top: 2px; }
+    #popup.award .mug { width: 88px; height: 88px; transform: translate(-10px, 0) rotate(-3deg); }
     #popup.award .mug svg { width: 64px; height: 64px; display: block; }
     #popup.award #popup-msg { font-size: 14px; margin-top: 0; }
   }
@@ -437,7 +442,7 @@
       <img id="popup-img" alt="">
       <span class="mug" aria-hidden="true"><svg viewBox="0 0 64 64" fill="none" stroke="#DFFF2F" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="29" cy="15" rx="18" ry="5"/><path d="M11 15l4.2 38.2c.3 2.7 2.6 4.8 5.3 4.8h17c2.7 0 5-2.1 5.3-4.8L47 15"/><path d="M45.5 24H50c6.1 0 9 3.4 9 8s-2.9 8-9 8h-4.6"/></svg></span>
     </div>
-    <div><span id="popup-nick" class="mono"></span></div>
+    <div id="popup-nick-wrap"><span id="popup-nick" class="mono"></span></div>
     <div id="popup-msgrow">
       <div id="popup-msg"></div>
     </div>
