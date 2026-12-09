@@ -52,14 +52,16 @@ test("prize is named 搪瓷杯 / enamel mug in visitor-facing copy; the email su
   assert.equal(SUBJECT, "[Photo Wall Raffle] You won a muShenzhen mug");
 });
 
-test("upload form tells people we email the results, right under the email field", function () {
+test("upload form: the rounds note under the intro is gone; one email note sits above the email field with the three draw dates", function () {
   var upload = readFileSync(new URL("./upload/index.html", import.meta.url), "utf8");
-  var i = upload.indexOf('id="raffle-email"');
+  assert.equal(/本次活动共 3 轮抽奖/.test(upload), false, "rounds note removed");
+  assert.equal(/One winner is drawn in each of three rounds/.test(upload), false, "rounds note removed (EN)");
+  var label = upload.indexOf('for="raffle-email"');
   var hint = upload.indexOf('id="raffle-email-hint"');
+  var input = upload.indexOf('id="raffle-email"');
   var next = upload.indexOf('id="raffle-handle"');
-  assert.ok(i > 0 && hint > i && hint < next, "hint sits between the email and handle fields");
-  assert.match(upload, /抽奖结果将通过邮件通知，请填写可以联系到你的邮箱。/);
-  assert.match(upload, /We'll email you the raffle results, so please use an email address you check\./);
-  assert.match(upload, /本次活动共 3 轮抽奖（12 月 11、15、17 日），每轮抽取 1 位得主/);
-  assert.match(upload, /One winner is drawn in each of three rounds \(11 \/ 15 \/ 17 Dec\)/);
+  assert.ok(label > 0 && hint > label && hint < input && input < next, "hint sits between the Email label and the email input");
+  assert.match(upload, /aria-describedby="raffle-email-hint"/);
+  assert.match(upload, /抽奖结果将通过邮件通知（共 3 轮：12 月 11、15、17 日开奖），请填写常用邮箱。/);
+  assert.match(upload, /We'll email you the raffle results \(3 draws: 11, 15 and 17 Dec\), so please use an email address you check\./);
 });
