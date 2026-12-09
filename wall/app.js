@@ -871,6 +871,7 @@
       awardTimer = null;
     }
     awardOpen = false;
+    document.body.classList.remove("award-open");
     $("popup").classList.remove("show", "review", "award");
     if (popupQueue.length && !popping) setTimeout(nextPopup, 350);
   }
@@ -884,6 +885,7 @@
       awardTimer = null;
     }
     awardOpen = true;
+    document.body.classList.add("award-open");
     $("popup-img").src = photoUrl || RAFFLE_SAMPLE_PHOTO;
     $("popup-img").alt = name;
     $("popup-nick").textContent = name;
@@ -918,11 +920,54 @@
     markWinnersShown(fresh.map(function (r) { return r.id; }));
     showAward(String(newest.name).trim(), safePhotoUrl(newest.photo_url));
   }
+  // ---------- 左下角常驻卡片：本轮得主 / This round's winner ----------
+  // Same published-winners read as the popup. Newest first, at most 3. The ?demo=1 / ?winner=1
+  // sample winner (Alex Example) fills it too. Hidden when there is no published winner.
+  var winnerCardKey = "";
+  function roundShort(roundDate) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(roundDate || ""));
+    return m ? m[2] + "." + m[3] : "";
+  }
+  function renderWinnerCard(rows) {
+    var card = $("winner-card");
+    if (!card) return;
+    var list = (Array.isArray(rows) ? rows : []).filter(function (r) {
+      return r && r.published_at && String(r.name || "").trim();
+    }).slice(0, 3);
+    if (!list.length) { card.classList.remove("show"); winnerCardKey = ""; return; }
+    var key = list.map(function (r) { return r.id + ":" + r.name; }).join("|");
+    var top = list[0];
+    card.querySelector(".wc-name").textContent = String(top.name).trim();
+    card.querySelector(".wc-round").textContent = roundShort(top.round_date);
+    var thumb = card.querySelector(".wc-thumb");
+    var url = safePhotoUrl(top.photo_url);
+    if (url) { thumb.src = url; thumb.hidden = false; } else { thumb.hidden = true; }
+    var earlier = card.querySelector(".wc-earlier");
+    earlier.textContent = "";
+    list.slice(1).forEach(function (r) {
+      var line = document.createElement("div");
+      var d = roundShort(r.round_date);
+      line.textContent = (d ? d + " · " : "") + String(r.name).trim();
+      earlier.appendChild(line);
+    });
+    if (key !== winnerCardKey && card.classList.contains("show")) {
+      // winner changed: fade out, then fade back in
+      card.classList.remove("show");
+      void card.offsetWidth;
+    }
+    winnerCardKey = key;
+    card.classList.add("show");
+  }
+  function showSampleWinnerCard() {
+    if (!wantsWinnerPreview() || raffleSimMode()) return;
+    renderWinnerCard([{ id: "sample", name: RAFFLE_SAMPLE_NAME, photo_url: RAFFLE_SAMPLE_PHOTO, round_date: "2026-12-11", published_at: "sample" }]);
+  }
+
   function pollWinners() {
     var key = (CFG.supabase && CFG.supabase.anonKey) || "";
     fetch(winnersUrl(), { headers: { apikey: key, authorization: "Bearer " + key }, cache: "no-store" })
       .then(function (res) { return res.ok ? res.json() : []; })
-      .then(announceWinners)
+      .then(function (rows) { renderWinnerCard(rows); announceWinners(rows); })
       .catch(function () { /* table or route not there yet: show nothing */ });
   }
   function startWinnersPoll() {
@@ -962,5 +1007,6 @@
     startDemo();
   }
   showSampleAward();
+  showSampleWinnerCard();
   startWinnersPoll();
 })();

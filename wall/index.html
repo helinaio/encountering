@@ -301,6 +301,44 @@
     color: var(--ink);
   }
 
+  /* ---- 左下角：本轮得主 / This round's winner (mirrors the QR card bottom-right) ----
+     Always on the wall once a winner is published; never interrupts. Hidden while the winner
+     popup is open. pointer-events none so it never takes a click meant for the wall or M mode. */
+  #winner-card {
+    position: fixed; left: 0; bottom: 0; z-index: 20;
+    background: var(--black); color: var(--accent);
+    width: 168px; max-width: 168px; padding: 8px 8px 7px;
+    box-sizing: border-box; border-radius: 0;
+    pointer-events: none;
+    opacity: 0; visibility: hidden;
+    transition: opacity .8s ease, visibility 0s linear .8s;
+  }
+  #winner-card.show { opacity: 1; visibility: visible; transition: opacity .8s ease; }
+  body.award-open #winner-card.show { opacity: 0; visibility: hidden; transition: opacity .3s ease, visibility 0s linear .3s; }
+  #winner-card .wc-head { display: flex; align-items: center; gap: 6px; }
+  #winner-card .wc-mug { flex: 0 0 auto; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; }
+  #winner-card .wc-mug svg { width: 28px; height: 28px; display: block; }
+  #winner-card .wc-title { font-size: 12px; font-weight: 600; line-height: 1.2; }
+  #winner-card .wc-title .en { display: block; font-family: "Chakra Petch", "IBM Plex Sans SC", sans-serif; font-size: 10px; letter-spacing: 0.02em; }
+  #winner-card .wc-latest { display: flex; align-items: center; gap: 7px; margin-top: 7px; }
+  #winner-card .wc-thumb { flex: 0 0 auto; width: 44px; height: 44px; object-fit: cover; background: #eee; border: 1px solid var(--accent); display: block; }
+  #winner-card .wc-thumb[hidden] { display: none; }
+  #winner-card .wc-who { min-width: 0; }
+  #winner-card .wc-name { font-size: 15px; font-weight: 700; line-height: 1.15; color: var(--accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #winner-card .wc-round { font-family: "Chakra Petch", "IBM Plex Sans SC", sans-serif; font-size: 12px; font-weight: 600; margin-top: 2px; }
+  #winner-card .wc-earlier { margin-top: 6px; padding-top: 5px; border-top: 1px solid rgba(223,255,47,.35); font-size: 11px; line-height: 1.35; }
+  #winner-card .wc-earlier:empty { display: none; }
+  #winner-card .wc-earlier div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  @media (max-width: 520px) {
+    #winner-card { width: 140px; max-width: 140px; padding: 6px 6px 5px; }
+    #winner-card .wc-mug { width: 24px; height: 24px; }
+    #winner-card .wc-mug svg { width: 22px; height: 22px; }
+    #winner-card .wc-title { font-size: 11px; }
+    #winner-card .wc-title .en { font-size: 9px; }
+    #winner-card .wc-thumb { width: 34px; height: 34px; }
+    #winner-card .wc-name { font-size: 13px; }
+  }
+
   /* ---- 装饰：漂浮的星号 ---- */
   .spark {
     position: fixed; z-index: 4; pointer-events: none;
@@ -447,6 +485,21 @@
       <div id="popup-msg"></div>
     </div>
   </div>
+</div>
+
+<div id="winner-card" aria-live="polite">
+  <div class="wc-head">
+    <span class="wc-mug" aria-hidden="true"><svg viewBox="0 0 64 64" fill="none" stroke="#DFFF2F" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="29" cy="15" rx="18" ry="5"/><path d="M11 15l4.2 38.2c.3 2.7 2.6 4.8 5.3 4.8h17c2.7 0 5-2.1 5.3-4.8L47 15"/><path d="M45.5 24H50c6.1 0 9 3.4 9 8s-2.9 8-9 8h-4.6"/></svg></span>
+    <div class="wc-title">本轮得主<span class="en">This round's winner</span></div>
+  </div>
+  <div class="wc-latest">
+    <img class="wc-thumb" alt="" hidden>
+    <div class="wc-who">
+      <div class="wc-name"></div>
+      <div class="wc-round"></div>
+    </div>
+  </div>
+  <div class="wc-earlier"></div>
 </div>
 
 <div id="qr-box">
