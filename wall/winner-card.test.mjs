@@ -6,16 +6,16 @@ const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
 const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
 const css = (html.match(/#winner-card \{[\s\S]*?\n  \}/) || [""])[0];
 
-test("corner winner card: bottom-left, mirrors the QR card width, never takes clicks", () => {
+test("corner winner card: top-right corner, mirrors the QR card width, never takes clicks", () => {
   const card = html.slice(html.indexOf('<div id="winner-card"'), html.indexOf('<div id="qr-box">'));
   assert.ok(card.includes("本轮得主"));
   assert.ok(card.includes("This round's winner"));
   assert.ok(/<span class="wc-mug"[\s\S]*?<svg[^>]*stroke="#DFFF2F"/.test(card), "mug icon, lime outline");
-  assert.match(css, /position: fixed; left: 0; bottom: 0;/);
+  assert.match(css, /position: fixed; right: 0; top: 0;/);
   assert.match(css, /width: 168px/);
   assert.match(css, /pointer-events: none/);
   assert.match(css, /opacity: 0; visibility: hidden/);
-  assert.match(html, /@media \(max-width: 520px\) \{\s*#winner-card \{ width: 140px/);
+  assert.match(html, /@media \(max-width: 520px\) \{[\s\S]*?#winner-card \{ width: 140px[^}]*top: var\(--wc-below-header, 146px\)/);
 });
 
 test("corner winner card: hidden while the winner popup is open", () => {

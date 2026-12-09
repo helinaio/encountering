@@ -301,11 +301,11 @@
     color: var(--ink);
   }
 
-  /* ---- 左下角：本轮得主 / This round's winner (mirrors the QR card bottom-right) ----
+  /* ---- 右上角：本轮得主 / This round's winner (top-right corner, flush to the top and right edges) ----
      Always on the wall once a winner is published; never interrupts. Hidden while the winner
      popup is open. pointer-events none so it never takes a click meant for the wall or M mode. */
   #winner-card {
-    position: fixed; left: 0; bottom: 0; z-index: 20;
+    position: fixed; right: 0; top: 0; z-index: 31;
     background: var(--black); color: var(--accent);
     width: 168px; max-width: 168px; padding: 8px 8px 7px;
     box-sizing: border-box; border-radius: 0;
@@ -330,7 +330,8 @@
   #winner-card .wc-earlier:empty { display: none; }
   #winner-card .wc-earlier div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   @media (max-width: 520px) {
-    #winner-card { width: 140px; max-width: 140px; padding: 6px 6px 5px; }
+    /* Phone: the stacked header's date block reaches into the top-right, so the card sits just under the header. */
+    #winner-card { width: 140px; max-width: 140px; padding: 6px 6px 5px; top: var(--wc-below-header, 146px); }
     #winner-card .wc-mug { width: 24px; height: 24px; }
     #winner-card .wc-mug svg { width: 22px; height: 22px; }
     #winner-card .wc-title { font-size: 11px; }
