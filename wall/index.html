@@ -344,7 +344,7 @@
   #winner-card .wc-name { font-size: 15px; font-weight: 700; line-height: 1.15; color: var(--accent); overflow: hidden; overflow-wrap: break-word;
     display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
   #winner-card .wc-title .wc-zhline { display: flex; align-items: baseline; justify-content: center; gap: 5px; white-space: nowrap; }
-  #winner-card .wc-round { font-family: "Chakra Petch", "IBM Plex Sans SC", sans-serif; font-size: 11px; font-weight: 600; }
+  #winner-card .wc-round { font-family: "Chakra Petch", "IBM Plex Sans SC", sans-serif; font-size: inherit; font-weight: 600; }
   #winner-card .wc-round:empty { display: none; }
   #winner-card .wc-earlier { max-width: 100%; text-align: center; margin-top: 6px; padding-top: 5px; border-top: 1px solid rgba(223,255,47,.35); font-size: 11px; line-height: 1.35; }
   #winner-card .wc-earlier:empty { display: none; }
@@ -360,7 +360,6 @@
     #winner-card .wc-latest { gap: 5px; margin-top: 5px; }
     #winner-card .wc-thumb { width: 28px; height: 28px; margin-bottom: 3px; }
     #winner-card .wc-name { font-size: 12px; }
-    #winner-card .wc-round { font-size: 11px; }
     #winner-card .wc-earlier { margin-top: 4px; padding-top: 3px; font-size: 10px; line-height: 1.25; }
     #winner-card.multi .wc-mug { width: 18px; height: 18px; }
     #winner-card.multi .wc-mug svg { width: 17px; height: 17px; }
@@ -521,7 +520,7 @@
 <div id="winner-card" aria-live="polite">
   <div class="wc-head">
     <span class="wc-mug" aria-hidden="true"><svg viewBox="0 0 64 64" fill="none" stroke="#DFFF2F" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="29" cy="15" rx="18" ry="5"/><path d="M11 15l4.2 38.2c.3 2.7 2.6 4.8 5.3 4.8h17c2.7 0 5-2.1 5.3-4.8L47 15"/><path d="M45.5 24H50c6.1 0 9 3.4 9 8s-2.9 8-9 8h-4.6"/></svg></span>
-    <div class="wc-title"><span class="wc-zhline"><span class="wc-zh">本轮得主</span><span class="wc-round"></span></span><span class="en">This round's winner</span></div>
+    <div class="wc-title"><span class="wc-zhline"><span class="wc-round"></span><span class="wc-zh">本轮得主</span></span><span class="en">This round's winner</span></div>
   </div>
   <img class="wc-thumb" alt="" hidden>
   <div class="wc-latest">
