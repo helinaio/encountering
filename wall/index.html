@@ -194,12 +194,12 @@
     max-width: 100%; word-break: break-word; white-space: pre-wrap;
   }
   #popup-msg:empty { display: none; }
-  #popup.award #popup-card { max-height: 88vh; }
+  /* Winner only: wider card, about 1.6x (≈36% of a 16:9 screen), never wider than the screen. */
+  #popup.award #popup-card { max-height: 88vh; width: min(700px, calc(100vw - 24px)); max-width: min(700px, calc(100vw - 24px)); }
   #popup.award #popup-nick {
     font-size: 32px;
     background: #FFFFFF; color: #212121;
-    border: 2px solid #212121;
-    padding: 6px 12px;
+    padding: 8px 14px;
   }
   /* Winner only: a congratulations banner above the photo, and a line-style mug beside the
      collect line. The banner is black with lime type; the mug sits on a black tile in lime
@@ -224,10 +224,10 @@
   #popup.award .mug {
     display: flex; align-items: center; justify-content: center;
     position: absolute; left: 0; bottom: 0;
-    width: 72px; height: 72px; background: #000000;
-    transform: translate(-14px, 18px) rotate(-3deg);
+    width: 126px; height: 126px; background: #000000;
+    transform: translate(-16px, 12px) rotate(-3deg);
   }
-  #popup.award .mug svg { width: 52px; height: 52px; display: block; }
+  #popup.award .mug svg { width: 92px; height: 92px; display: block; }
   #popup.award #popup-msgrow { margin-top: 16px; }
   #popup.award #popup-msg {
     max-width: 380px; margin-left: auto; margin-right: auto; margin-top: 0; text-align: center;
@@ -236,6 +236,7 @@
   }
   #popup.award #popup-card img {
     max-height: min(46vh, calc(88vh - 360px));
+    max-width: 600px;   /* the photo keeps its old size; only the card gets wider */
   }
   @media (max-width: 520px) {
     #popup-card { max-width: calc(100vw - 24px); max-height: 88vh; }
@@ -244,10 +245,10 @@
     #popup.award #award-head { padding: 8px 50px 9px; margin-bottom: 10px; }
     #award-head .zh { font-size: 26px; }
     #award-head .en { font-size: 17px; }
-    #popup.award #popup-nick { font-size: 24px; margin-top: 10px; padding: 4px 10px; }
+    #popup.award #popup-nick { font-size: 24px; margin-top: 10px; padding: 6px 12px; }
     #popup.award #popup-msgrow { margin-top: 10px; }
-    #popup.award .mug { width: 52px; height: 52px; }
-    #popup.award .mug svg { width: 38px; height: 38px; }
+    #popup.award .mug { width: 88px; height: 88px; transform: translate(-10px, 8px) rotate(-3deg); }
+    #popup.award .mug svg { width: 64px; height: 64px; display: block; }
     #popup.award #popup-msg { font-size: 17px; margin-top: 0; }
   }
 
