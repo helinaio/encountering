@@ -293,6 +293,22 @@
   }
   body.managing #mgr-bar { display: block; }
 
+  /* ---- Wide screens (16:9 TVs): one-row header, so the two photo rows get ~15% more height ----
+     Logo, date block and brand line sit side by side; each line of the date block joins
+     the next with its own separator. Narrow, square and portrait screens keep the stacked header. */
+  @media (min-aspect-ratio: 3/2) and (min-width: 1000px) {
+    #header { padding-top: 20px; }
+    #title-block { flex-direction: row; align-items: center; gap: 18px; max-width: calc(100vw - 72px); }
+    #date-block {
+      max-width: min(46rem, calc(100vw - 560px));
+      white-space: nowrap; text-overflow: ellipsis;
+    }
+    #date-block .ln { display: inline; }
+    #date-block .ln + .ln::before { content: attr(data-sep); white-space: pre; }
+    #makers-line { min-width: 0; max-width: 30rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    #wall { top: 66px; padding-top: 8px; padding-bottom: clamp(22px, 2.8vh, 34px); }
+  }
+
   @font-face {
     font-family: "IBM Plex Sans SC";
     src: url("assets/fonts/IBMPlexSansSC-Regular.woff2") format("woff2");
