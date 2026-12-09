@@ -143,7 +143,7 @@
   if (CFG.uploadUrl && window.QRCode) {
     var qrText = CFG.uploadUrl;
     if (EVENT_SLUG) qrText += (qrText.indexOf("?") >= 0 ? "&" : "?") + "e=" + encodeURIComponent(EVENT_SLUG);
-    $("qr-box").style.display = "block";
+    $("qr-box").style.display = "flex";
     new QRCode($("qr"), {
       text: qrText,
       width: 96, height: 96,
