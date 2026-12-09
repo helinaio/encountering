@@ -47,6 +47,7 @@
     pointer-events: none;
   }
   #title-block { display: flex; flex-direction: column; align-items: flex-start; gap: 9px; }
+  #title-block { --logo-w: 68px; --logo-pad: 7px; --hdr-block-h: calc(var(--logo-w) * 150 / 400 + 2 * var(--logo-pad)); }
   .kv-block { background: var(--black); color: var(--accent); border-radius: 0; }
   #brand-block { padding: 7px; }
   #event-name { display: none; }
@@ -58,8 +59,15 @@
     white-space: pre-line;
     overflow: hidden;
   }
-  #date-block .ln { display: block; }
-  #date-block .ln + .ln::before { content: none; }
+  /* Logo tile and date block: one shared height (the logo tile's own height), at every size. */
+  #brand-block, #date-block {
+    box-sizing: border-box; height: var(--hdr-block-h, 40px); padding-top: 0; padding-bottom: 0;
+    display: flex; align-items: center;
+  }
+  #brand-block { padding: var(--logo-pad); }
+  #date-block { white-space: nowrap; }
+  #date-block .ln { display: inline; }
+  #date-block .ln + .ln::before { content: attr(data-sep); white-space: pre; }
   #logo { width: 68px; min-width: 68px; height: auto; display: block; }
   #makers-line {
     margin: 0;
@@ -189,6 +197,9 @@
   #popup.award #popup-card { max-height: 88vh; }
   #popup.award #popup-nick {
     font-size: 32px;
+    background: #FFFFFF; color: #212121;
+    border: 2px solid #212121;
+    padding: 6px 12px;
   }
   /* Winner only: a congratulations banner above the photo, and a line-style mug beside the
      collect line. The banner is black with lime type; the mug sits on a black tile in lime
@@ -204,17 +215,22 @@
     font-family: "Chakra Petch", "IBM Plex Sans SC", sans-serif;
     font-size: 21px; font-weight: 600; letter-spacing: 0.06em;
   }
-  #popup-msgrow .mug { display: none; }
-  #popup.award #popup-msgrow {
-    display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 16px;
-  }
-  #popup.award #popup-msgrow .mug {
+  #popup-photo { display: contents; }
+  .mug { display: none; }
+  /* Winner only: the mug tile is a sticker on the bottom-left corner of the photo frame.
+     The popup photo frame is not tilted, so the tile leans a little to the left (-3deg),
+     like the tilted cards on the wall. Lime mug on a black tile: never lime on white. */
+  #popup.award #popup-photo { display: inline-block; position: relative; max-width: 100%; line-height: 0; }
+  #popup.award .mug {
     display: flex; align-items: center; justify-content: center;
-    flex: 0 0 auto; width: 72px; height: 72px; background: #000000;
+    position: absolute; left: 0; bottom: 0;
+    width: 72px; height: 72px; background: #000000;
+    transform: translate(-14px, 18px) rotate(-3deg);
   }
-  #popup.award #popup-msgrow .mug svg { width: 52px; height: 52px; display: block; }
+  #popup.award .mug svg { width: 52px; height: 52px; display: block; }
+  #popup.award #popup-msgrow { margin-top: 16px; }
   #popup.award #popup-msg {
-    flex: 0 1 380px; min-width: 0; margin-top: 0; text-align: left;
+    max-width: 380px; margin-left: auto; margin-right: auto; margin-top: 0; text-align: center;
     word-break: normal;
     overflow-wrap: break-word;
   }
@@ -228,10 +244,10 @@
     #popup.award #award-head { padding: 8px 50px 9px; margin-bottom: 10px; }
     #award-head .zh { font-size: 26px; }
     #award-head .en { font-size: 17px; }
-    #popup.award #popup-nick { font-size: 24px; margin-top: 10px; padding: 6px 12px; }
-    #popup.award #popup-msgrow { gap: 10px; margin-top: 10px; }
-    #popup.award #popup-msgrow .mug { width: 52px; height: 52px; }
-    #popup.award #popup-msgrow .mug svg { width: 38px; height: 38px; }
+    #popup.award #popup-nick { font-size: 24px; margin-top: 10px; padding: 4px 10px; }
+    #popup.award #popup-msgrow { margin-top: 10px; }
+    #popup.award .mug { width: 52px; height: 52px; }
+    #popup.award .mug svg { width: 38px; height: 38px; }
     #popup.award #popup-msg { font-size: 17px; margin-top: 0; }
   }
 
@@ -303,8 +319,6 @@
       max-width: min(46rem, calc(100vw - 560px));
       white-space: nowrap; text-overflow: ellipsis;
     }
-    #date-block .ln { display: inline; }
-    #date-block .ln + .ln::before { content: attr(data-sep); white-space: pre; }
     #makers-line { min-width: 0; max-width: 30rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
     #wall { top: 66px; padding-top: 8px; padding-bottom: clamp(22px, 2.8vh, 34px); }
   }
@@ -327,7 +341,7 @@
   @media (max-width: 520px) {
     #header { padding: 12px 12px 0; }
     #logo { width: 96px; min-width: 96px; }
-    #brand-block { padding: 6px; }
+    #title-block { --logo-w: 96px; --logo-pad: 6px; }
     #date-block { max-width: calc(100vw - 28px); font-size: 15px; }
     #makers-line { font-size: 11px; letter-spacing: 0.05em; }
     #wall { top: 188px; left: 0; right: 0; bottom: 0; padding: 12px 0 clamp(20px, 4.5vh, 32px); }
@@ -417,10 +431,12 @@
   <div id="popup-card">
     <button type="button" id="popup-close" aria-label="关闭 / Close">✕</button>
     <div id="award-head"><span class="zh">恭喜中奖！</span><span class="en">Congratulations!</span></div>
-    <img id="popup-img" alt="">
+    <div id="popup-photo">
+      <img id="popup-img" alt="">
+      <span class="mug" aria-hidden="true"><svg viewBox="0 0 64 64" fill="none" stroke="#DFFF2F" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="29" cy="15" rx="18" ry="5"/><path d="M11 15l4.2 38.2c.3 2.7 2.6 4.8 5.3 4.8h17c2.7 0 5-2.1 5.3-4.8L47 15"/><path d="M45.5 24H50c6.1 0 9 3.4 9 8s-2.9 8-9 8h-4.6"/></svg></span>
+    </div>
     <div><span id="popup-nick" class="mono"></span></div>
     <div id="popup-msgrow">
-      <span class="mug" aria-hidden="true"><svg viewBox="0 0 64 64" fill="none" stroke="#DFFF2F" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="29" cy="15" rx="18" ry="5"/><path d="M11 15l4.2 38.2c.3 2.7 2.6 4.8 5.3 4.8h17c2.7 0 5-2.1 5.3-4.8L47 15"/><path d="M45.5 24H50c6.1 0 9 3.4 9 8s-2.9 8-9 8h-4.6"/></svg></span>
       <div id="popup-msg"></div>
     </div>
   </div>
@@ -443,7 +459,6 @@
   <div class="ee-title">活动信息 · Event info</div>
   <label>名称 <input id="ee-name" maxlength="60"></label>
   <label>日期 <input id="ee-date" type="date"></label>
-  <label>标语 <input id="ee-slogan" maxlength="80"></label>
   <button id="ee-save" type="button">保存 · Save</button>
 </div>
 

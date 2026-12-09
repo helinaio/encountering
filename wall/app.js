@@ -17,7 +17,7 @@
   // ---------- 顶栏：上海日期 + 官方 logo ----------
   // The black block is today's date in Asia/Shanghai (?now= previews another day). Once staff
   // save a name and/or date in the M-mode panel, the block shows those instead. The line under
-  // the logo is the brand line "A — CITY — FOR — MAKERS" until staff save a slogan.
+  // the logo is always the brand line "A — CITY — FOR — MAKERS".
   function wallNowMs() {
     var nowValue = "";
     var match = /[?&]now=([^&]+)/.exec(location.search);
@@ -67,16 +67,11 @@
     var d = dateLabels(ms);
     setTitleLines([d.en + " /", d.zh], [null, " "]);
   }
-  var MAKERS_DEFAULT = $("makers-line").textContent;
-  function renderSlogan(text) {
-    $("makers-line").textContent = String(text || "").trim() || MAKERS_DEFAULT;
-  }
-
-  // ---------- 管理模式保存的活动信息（名称 / 日期 / 标语）----------
+  // ---------- 管理模式保存的活动信息（名称 / 日期）----------
   // Saved on this screen (localStorage) so it shows at once and survives a reload, and also
   // written to the events table when the database is reachable. A value equal to the config
-  // default counts as "not set", so saving the untouched panel keeps today's date and the
-  // brand line.
+  // default counts as "not set", so saving the untouched panel keeps today's date.
+  // The slogan is no longer editable or shown; an old saved "slogan" key is simply ignored.
   var EDIT_KEY = "mushenzhen-wall-event-edit:" + (EVENT_SLUG || "");
   var currentEvent = null;
   function readEdit() {
@@ -98,8 +93,7 @@
     var db = currentEvent || {};
     return {
       name: pick(ov, "name", db.name === db.slug ? "" : db.name, CFG.eventName || ""),
-      date: pick(ov, "date", db.date, CFG.eventDate || ""),
-      slogan: pick(ov, "slogan", db.slogan, "")
+      date: pick(ov, "date", db.date, CFG.eventDate || "")
     };
   }
   function renderHeader() {
@@ -117,7 +111,6 @@
     } else {
       setDateTitle(wallNowMs());
     }
-    renderSlogan(ed.slogan);
   }
   function fillEditor() {
     if (!$("ee-name")) return;
@@ -125,7 +118,6 @@
     var db = currentEvent || {};
     $("ee-name").value = ed.name || (db.name && db.name !== db.slug ? db.name : (CFG.eventName || ""));
     $("ee-date").value = ed.date || db.date || CFG.eventDate || "";
-    $("ee-slogan").value = ed.slogan;
   }
   var knownSlug = CFG.eventSlug || "mushenzhen-2026";
 
@@ -643,8 +635,7 @@
       if (!EVENT_SLUG) return;
       var row = {
         name: $("ee-name").value.trim(),
-        date: $("ee-date").value,
-        slogan: $("ee-slogan").value.trim()
+        date: $("ee-date").value
       };
       writeEdit(row);
       renderHeader();
@@ -654,7 +645,7 @@
         setTimeout(function () { btn.textContent = "保存 · Save"; }, 2500);
       }
       if (!sb) { flash("已保存在本屏 ✓ · Saved on this screen"); return; }
-      sb.from("events").update({ name: row.name, date: row.date || null, slogan: row.slogan }).eq("slug", EVENT_SLUG).then(function (res) {
+      sb.from("events").update({ name: row.name, date: row.date || null }).eq("slug", EVENT_SLUG).then(function (res) {
         if (res.error) { console.warn("活动信息云端保存失败（本屏已保存）", res.error); flash("已保存在本屏，云端未同步 · Saved here, not synced"); return; }
         currentEvent = Object.assign({}, currentEvent || {}, { slug: EVENT_SLUG }, row);
         flash("已保存 ✓ · Saved");
