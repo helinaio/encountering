@@ -803,7 +803,7 @@
   var RAFFLE_SHOWN_KEY = "mushenzhen-2026-raffle-shown";
   var RAFFLE_SAMPLE_NAME = "Alex Example";
   var RAFFLE_SAMPLE_PHOTO = "assets/demo/diary.jpg";
-  var AWARD_CAPTION = "请到前台领取 muShenzhen 马克杯。\nPlease collect your muShenzhen mug at the front desk.";
+  var AWARD_CAPTION = "请到前台领取 muShenzhen 搪瓷杯。\nPlease collect your muShenzhen enamel mug at the front desk.";
   var RAFFLE_POLL_MS = 20000;
   var awardTimer = null;
   var awardOpen = false;
