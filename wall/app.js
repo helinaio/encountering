@@ -944,6 +944,7 @@
     if (url) { thumb.src = url; thumb.hidden = false; } else { thumb.hidden = true; }
     var earlier = card.querySelector(".wc-earlier");
     earlier.textContent = "";
+    card.classList.toggle("multi", list.length > 1);
     list.slice(1).forEach(function (r) {
       var line = document.createElement("div");
       var d = roundShort(r.round_date);

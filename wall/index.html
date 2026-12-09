@@ -312,18 +312,19 @@
   #winner-card {
     display: none;
     position: relative;
-    width: 168px; max-width: 168px; padding: 8px 8px 7px;
+    width: 168px; max-width: 168px; padding: 12px 8px 8px;
     box-sizing: border-box; border-radius: 0;
     color: var(--accent);
     border-right: 2px solid var(--accent);
     pointer-events: none;
-    flex-direction: column; justify-content: center; align-items: center; text-align: center;
+    flex-direction: column; justify-content: space-between; align-items: center; text-align: center;
     opacity: 0;
     transition: opacity .8s ease;
   }
   #winner-card.show { display: flex; opacity: 1; }
   body.award-open #winner-card.show { opacity: 0; transition: opacity .3s ease; }
-  #winner-card .wc-head { display: flex; align-items: center; justify-content: center; gap: 6px; max-width: 100%; }
+  /* Mug stacked above the title, so mug, title, thumbnail, name and date share one centre line. */
+  #winner-card .wc-head { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; max-width: 100%; }
   #winner-card .wc-mug { flex: 0 0 auto; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; }
   #winner-card .wc-mug svg { width: 28px; height: 28px; display: block; }
   #winner-card .wc-title { font-size: 12px; font-weight: 600; line-height: 1.2; }
@@ -331,6 +332,14 @@
   #winner-card .wc-latest { display: flex; align-items: center; justify-content: center; gap: 7px; margin-top: 7px; max-width: 100%; }
   #winner-card .wc-thumb { flex: 0 0 auto; align-self: center; width: 40px; height: 40px; object-fit: cover; background: #eee; border: 1px solid var(--accent); display: block; margin-bottom: 5px; }
   #winner-card .wc-thumb[hidden] { display: none; }
+  /* 2-3 published winners: tighter spacing (and a slightly smaller thumbnail) so the content still
+     starts at the QR image's top edge and ends at the bottom of the QR caption, without growing the panel. */
+  #winner-card.multi .wc-head { gap: 2px; }
+  #winner-card.multi .wc-mug { width: 24px; height: 24px; }
+  #winner-card.multi .wc-mug svg { width: 22px; height: 22px; }
+  #winner-card.multi .wc-thumb { width: 32px; height: 32px; margin-top: 4px; margin-bottom: 3px; }
+  #winner-card.multi .wc-latest { margin-top: 0; }
+  #winner-card.multi .wc-earlier { margin-top: 4px; padding-top: 3px; line-height: 1.25; }
   #winner-card .wc-who { min-width: 0; max-width: 100%; text-align: center; }
   #winner-card .wc-name { font-size: 15px; font-weight: 700; line-height: 1.15; color: var(--accent); overflow: hidden; overflow-wrap: break-word;
     display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
@@ -340,7 +349,7 @@
   #winner-card .wc-earlier div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   @media (max-width: 520px) {
     /* Phone: narrower winner part so the combined panel stays clear of the left side. */
-    #winner-card { width: 132px; max-width: 132px; padding: 6px 6px 5px; }
+    #winner-card { width: 132px; max-width: 132px; padding: 10px 6px 6px; }
     #winner-card .wc-head { gap: 4px; }
     #winner-card .wc-mug { width: 22px; height: 22px; }
     #winner-card .wc-mug svg { width: 20px; height: 20px; }
@@ -351,6 +360,10 @@
     #winner-card .wc-name { font-size: 12px; }
     #winner-card .wc-round { font-size: 11px; }
     #winner-card .wc-earlier { margin-top: 4px; padding-top: 3px; font-size: 10px; line-height: 1.25; }
+    #winner-card.multi .wc-mug { width: 18px; height: 18px; }
+    #winner-card.multi .wc-mug svg { width: 17px; height: 17px; }
+    #winner-card.multi .wc-thumb { width: 22px; height: 22px; margin-top: 2px; margin-bottom: 2px; }
+    #winner-card.multi .wc-earlier { margin-top: 2px; padding-top: 2px; }
   }
 
   /* ---- 装饰：漂浮的星号 ---- */
