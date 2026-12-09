@@ -7,8 +7,8 @@ import { DRAW_DATES, SUBJECT } from "./raffle-email.mjs";
 var require = createRequire(import.meta.url);
 var rules = require("./raffle/rules.js");
 
-test("three draw rounds: 11, 15 and 17 Dec, the same in the Worker and the admin page", function () {
-  assert.deepEqual(rules.DRAW_DATES, ["2026-12-11", "2026-12-15", "2026-12-17"]);
+test("four draw rounds: 11, 15, 17 and 18 Dec, the same in the Worker and the admin page", function () {
+  assert.deepEqual(rules.DRAW_DATES, ["2026-12-11", "2026-12-15", "2026-12-17", "2026-12-18"]);
   assert.deepEqual(DRAW_DATES, rules.DRAW_DATES);
 });
 
@@ -20,6 +20,7 @@ test("windows chain: round 1 starts at the event start, each later round starts 
   assert.equal(w1.startLabel, "2026-11-29 00:00");
   assert.equal(w2.startMs, w1.endMs);
   assert.equal(w3.startMs, w2.endMs);
+  assert.equal(rules.windowFor("2026-12-18").startMs, w3.endMs);
   assert.equal(rules.windowFor("2026-12-07"), null, "the old 7 Dec round is gone");
   assert.equal(rules.windowFor("2026-12-10"), null);
   assert.equal(rules.windowFor("2026-12-13"), null);
@@ -37,7 +38,12 @@ test("which upload falls in which round (Asia/Shanghai)", function () {
   assert.equal(rules.inWindow("2026-12-12T00:00:00+08:00", w2), true);
   assert.equal(rules.inWindow("2026-12-15T23:59:59+08:00", w2), true);
   assert.equal(rules.inWindow("2026-12-16T09:00:00+08:00", w3), true);
-  assert.equal(rules.inWindow("2026-12-18T09:00:00+08:00", w3), false, "after the last draw day nothing is eligible");
+  assert.equal(rules.inWindow("2026-12-18T09:00:00+08:00", w3), false, "18 Dec uploads are not in the 17 Dec round");
+  var w4 = rules.windowFor("2026-12-18");
+  assert.equal(rules.inWindow("2026-12-17T23:59:59+08:00", w4), false);
+  assert.equal(rules.inWindow("2026-12-18T00:00:00+08:00", w4), true, "18 Dec uploads count in the 18 Dec round");
+  assert.equal(rules.inWindow("2026-12-18T23:59:59+08:00", w4), true);
+  assert.equal(rules.inWindow("2026-12-19T00:00:00+08:00", w4), false);
 });
 
 test("prize is named 搪瓷杯 / enamel mug in visitor-facing copy; the email subject keeps its old wording", function () {
@@ -52,7 +58,7 @@ test("prize is named 搪瓷杯 / enamel mug in visitor-facing copy; the email su
   assert.equal(SUBJECT, "[Photo Wall Raffle] You won a muShenzhen mug");
 });
 
-test("upload form: the rounds note under the intro is gone; one email note sits above the email field with the three draw dates", function () {
+test("upload form: the rounds note under the intro is gone; one email note sits above the email field with the four draw dates", function () {
   var upload = readFileSync(new URL("./upload/index.html", import.meta.url), "utf8");
   assert.equal(/本次活动共 3 轮抽奖/.test(upload), false, "rounds note removed");
   assert.equal(/One winner is drawn in each of three rounds/.test(upload), false, "rounds note removed (EN)");
@@ -62,6 +68,6 @@ test("upload form: the rounds note under the intro is gone; one email note sits 
   var next = upload.indexOf('id="raffle-handle"');
   assert.ok(label > 0 && hint > label && hint < input && input < next, "hint sits between the Email label and the email input");
   assert.match(upload, /aria-describedby="raffle-email-hint"/);
-  assert.match(upload, /抽奖结果将通过邮件通知（共 3 轮：12 月 11、15、17 日开奖），请填写常用邮箱。/);
-  assert.match(upload, /We'll email you the raffle results \(3 draws: 11, 15 and 17 Dec\), so please use an email address you check\./);
+  assert.match(upload, /抽奖结果将通过邮件通知（共 4 轮：12 月 11、15、17、18 日开奖），请填写常用邮箱。/);
+  assert.match(upload, /We'll email you the raffle results \(4 draws: 11, 15, 17 and 18 Dec\), so please use an email address you check\./);
 });

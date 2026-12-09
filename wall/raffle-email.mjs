@@ -5,7 +5,7 @@
  */
 
 export var EVENT = "mushenzhen-2026";
-export var DRAW_DATES = ["2026-12-11", "2026-12-15", "2026-12-17"];
+export var DRAW_DATES = ["2026-12-11", "2026-12-15", "2026-12-17", "2026-12-18"];
 
 // TO CONFIRM (Sunny): the real sender address once the domain is verified in Resend.
 export var DEFAULT_FROM = "muShenzhen <raffle@mushenzhen.xyz>";
