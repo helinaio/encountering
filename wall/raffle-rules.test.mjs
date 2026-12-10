@@ -58,16 +58,14 @@ test("prize is named 搪瓷杯 / enamel mug in visitor-facing copy; the email su
   assert.equal(SUBJECT, "[Photo Wall Raffle] You won a muShenzhen mug");
 });
 
-test("upload form: the rounds note under the intro is gone; one email note sits above the email field with the four draw dates", function () {
+test("upload form: the four draw dates sit in the raffle intro, right after the enamel mug line; no separate email note", function () {
   var upload = readFileSync(new URL("./upload/index.html", import.meta.url), "utf8");
   assert.equal(/本次活动共 3 轮抽奖/.test(upload), false, "rounds note removed");
   assert.equal(/One winner is drawn in each of three rounds/.test(upload), false, "rounds note removed (EN)");
-  var label = upload.indexOf('for="raffle-email"');
-  var hint = upload.indexOf('id="raffle-email-hint"');
-  var input = upload.indexOf('id="raffle-email"');
-  var next = upload.indexOf('id="raffle-handle"');
-  assert.ok(label > 0 && hint > label && hint < input && input < next, "hint sits between the Email label and the email input");
-  assert.match(upload, /aria-describedby="raffle-email-hint"/);
-  assert.match(upload, /抽奖结果将通过邮件通知（共 4 轮：12 月 11、15、17、18 日开奖），请填写常用邮箱。/);
-  assert.match(upload, /We'll email you the raffle results \(4 draws: 11, 15, 17 and 18 Dec\), so please use an email address you check\./);
+  assert.equal(/raffle-email-hint/.test(upload), false, "email note removed");
+  assert.match(upload, /有机会获得 muShenzhen 搪瓷杯。抽奖结果将通过邮件通知（共 4 轮：12 月 11、15、17、18 日开奖），请填写常用邮箱。<br>/);
+  assert.match(upload, /enamel mug\. We'll email you the raffle results \(4 draws: 11, 15, 17 and 18 Dec\), so please use an email address you check\.<\/p>/);
+  var lead = upload.indexOf('class="card-lead"');
+  var name = upload.indexOf('id="raffle-name"');
+  assert.ok(lead > 0 && upload.indexOf("4 draws") > lead && upload.indexOf("4 draws") < name, "dates sit in the intro, above Name");
 });
